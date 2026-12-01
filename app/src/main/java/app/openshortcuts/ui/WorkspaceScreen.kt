@@ -1276,6 +1276,22 @@ private fun WorkspaceSettingsDialog(
     var baseUrl by remember(adapter.id) { mutableStateOf(AdapterStore.getEffectiveBaseUrl(adapter)) }
     val inputs = remember(adapter.id) { androidx.compose.runtime.mutableStateMapOf<String, String>().apply { adapter.inputs.forEach { put(it.key, AdapterStore.getInput(adapter.id, it.key)) } } }
     var confirmRemove by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val tokenPage = remember(adapter.id) { TokenHelp.pageFor(adapter) }
+    // Set when the user leaves for the browser to make a token; on coming back we look at the clipboard.
+    var awaitingToken by remember(adapter.id) { mutableStateOf(false) }
+    var clipCandidate by remember(adapter.id) { mutableStateOf<String?>(null) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, awaitingToken, token) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && awaitingToken) {
+                val text = TokenHelp.clipboardText(ctx)
+                clipCandidate = text?.trim()?.takeIf { TokenHelp.looksLikeToken(it) && it != token }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val maskTransformation = remember {
         androidx.compose.ui.text.input.VisualTransformation { text ->
@@ -1302,6 +1318,29 @@ private fun WorkspaceSettingsDialog(
         if (adapter.authKind != AuthKind.NONE) {
             Text(if (adapter.tokenOptional) "Access Token (optional)" else "Access Token", style = Theme.t.small, color = c.ink2)
             Spacer(Modifier.height(4.dp))
+            if (tokenPage != null) {
+                QuietButton("Create a token in your browser", Modifier.fillMaxWidth()) {
+                    view.tick()
+                    awaitingToken = true
+                    TokenHelp.open(ctx, tokenPage)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            clipCandidate?.let { found ->
+                Column(Modifier.fillMaxWidth().surfaceFill(c.fill, 14.dp).padding(14.dp)) {
+                    Text("Found a token you just copied", style = Theme.t.label, color = c.ink)
+                    Spacer(Modifier.height(8.dp))
+                    PrimaryButton("Paste it", Modifier.fillMaxWidth()) {
+                        view.confirm()
+                        token = found
+                        clipCandidate = null
+                        awaitingToken = false
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    QuietButton("Not now", Modifier.fillMaxWidth()) { clipCandidate = null }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             Row(
                 Modifier
                     .fillMaxWidth()

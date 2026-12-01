@@ -6,7 +6,19 @@ import android.provider.AlarmClock
 import android.provider.Settings
 import android.text.format.DateFormat
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -132,18 +144,35 @@ fun RailBattery() {
     val state = rememberBattery()
     var replay by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf(false) }
+    val overlay = LocalGlassOverlay.current
+    var anchor by remember { mutableStateOf(IntRect.Zero) }
+    val latest by rememberUpdatedState(state)
+    val openSettings: (String) -> Unit = {
+        open = false
+        runCatching { ctx.startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+    val openNow by rememberUpdatedState(openSettings)
+    if (open && overlay != null) {
+        DisposableEffect(overlay) {
+            val panel: @Composable BoxScope.() -> Unit = {
+                GlassBatteryPanel(latest, anchor, onDismiss = { open = false }, onOpen = { openNow(it) })
+            }
+            overlay.content = panel
+            onDispose { if (overlay.content === panel) overlay.content = null }
+        }
+    }
     Box(
-        Modifier.pressable(scale = 0.92f, label = "Battery details") {
+        Modifier.onGloballyPositioned {
+            val r = it.boundsInRoot()
+            anchor = IntRect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
+        }.pressable(scale = 0.92f, label = "Battery details") {
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             replay++
             open = !open
         },
     ) {
         BatteryRing(state, replay)
-        if (open) BatteryPanel(state, onDismiss = { open = false }) {
-            open = false
-            runCatching { ctx.startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }
+        if (open && overlay == null) BatteryPanel(state, onDismiss = { open = false }, onOpen = openSettings)
     }
 }
 
@@ -158,7 +187,6 @@ private class LeftOf(private val gap: Int) : PopupPositionProvider {
 @Composable
 private fun BatteryPanel(state: BatteryState, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
     val c = Theme.c
-    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val reduced = Theme.reduced
     val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
@@ -166,17 +194,7 @@ private fun BatteryPanel(state: BatteryState, onDismiss: () -> Unit, onOpen: (St
     LaunchedEffect(Unit) { k.animateTo(1f, if (reduced) tween(150) else spring(dampingRatio = 0.82f, stiffness = 420f)) }
     fun close() = scope.launch { k.animateTo(0f, tween(130, easing = Motion.easeOut)); onDismiss() }
 
-    val toFull = remember(state) {
-        if (!state.charging || state.level >= 100) -1L
-        else ctx.getSystemService(BatteryManager::class.java).computeChargeTimeRemaining()
-    }
-    val status = when {
-        state.charging && state.level >= 100 -> "Fully charged"
-        state.charging && toFull > 0 -> "Charging · full in ${durationLabel(toFull)}"
-        state.charging -> "Charging" + when (state.plug) { BatteryManager.BATTERY_PLUGGED_WIRELESS -> " wirelessly"; BatteryManager.BATTERY_PLUGGED_USB -> " over USB"; else -> "" }
-        state.level <= 20 -> "Low battery"
-        else -> "On battery"
-    }
+    val status = batteryStatus(state)
 
     Popup(popupPositionProvider = LeftOf(gap), onDismissRequest = { close() }, properties = PopupProperties(focusable = true)) {
         Column(
@@ -193,23 +211,106 @@ private fun BatteryPanel(state: BatteryState, onDismiss: () -> Unit, onOpen: (St
                 .border(1.dp, c.hairline, RoundedCornerShape(22.dp))
                 .padding(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("${state.level}", style = Theme.t.large.copy(fontFeatureSettings = "tnum"), color = c.ink)
-                Text("%", style = Theme.t.title, color = c.ink2, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
-                Spacer(Modifier.weight(1f))
-                if (state.tempTenths > 0) Text("${state.tempTenths / 10}°C", style = Theme.t.small, color = c.ink2, modifier = Modifier.padding(bottom = 6.dp))
-            }
-            Text(status, style = Theme.t.small, color = if (state.charging) c.positive else if (state.level <= 20) c.danger else c.ink2)
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(c.fill)) {
-                Box(
-                    Modifier.fillMaxHeight().fillMaxWidth((state.level / 100f) * k.value.coerceIn(0f, 1f)).clip(CircleShape)
-                        .background(if (state.charging) c.positive else if (state.level <= 20) c.danger else c.ink),
-                )
-            }
+            BatteryBody(state, status, k.value)
             Spacer(Modifier.height(12.dp))
-            PanelLink("Battery usage", "battery") { onOpen(Intent.ACTION_POWER_USAGE_SUMMARY) }
-            PanelLink("Battery Saver", "bolt") { onOpen(Settings.ACTION_BATTERY_SAVER_SETTINGS) }
+            PanelLinks(onOpen)
+        }
+    }
+}
+
+@Composable
+private fun batteryStatus(state: BatteryState): String {
+    val ctx = LocalContext.current
+    val toFull = remember(state) {
+        if (!state.charging || state.level >= 100) -1L
+        else ctx.getSystemService(BatteryManager::class.java).computeChargeTimeRemaining()
+    }
+    return when {
+        state.charging && state.level >= 100 -> "Fully charged"
+        state.charging && toFull > 0 -> "Charging · full in ${durationLabel(toFull)}"
+        state.charging -> "Charging" + when (state.plug) { BatteryManager.BATTERY_PLUGGED_WIRELESS -> " wirelessly"; BatteryManager.BATTERY_PLUGGED_USB -> " over USB"; else -> "" }
+        state.level <= 20 -> "Low battery"
+        else -> "On battery"
+    }
+}
+
+@Composable
+private fun BatteryBody(state: BatteryState, status: String, progress: Float) {
+    val c = Theme.c
+    val glass = Appearance.glass
+    // Over glass, secondary text uses the ink colour at lower strength, so it keeps contrast on any backdrop.
+    val secondary = if (glass) c.ink.copy(alpha = 0.72f) else c.ink2
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text("${state.level}", style = Theme.t.large.copy(fontFeatureSettings = "tnum"), color = c.ink)
+        Text("%", style = Theme.t.title, color = secondary, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
+        Spacer(Modifier.weight(1f))
+        if (state.tempTenths > 0) Text("${state.tempTenths / 10}°C", style = Theme.t.small, color = secondary, modifier = Modifier.padding(bottom = 6.dp))
+    }
+    Text(status, style = Theme.t.small, color = if (state.charging) c.positive else if (state.level <= 20) c.danger else secondary)
+    Spacer(Modifier.height(10.dp))
+    Box(Modifier.fillMaxWidth().height(if (glass) 8.dp else 6.dp).clip(CircleShape).background(if (glass) c.ink.copy(alpha = 0.12f) else c.fill)) {
+        Box(
+            Modifier.fillMaxHeight().fillMaxWidth((state.level / 100f) * progress.coerceIn(0f, 1f)).clip(CircleShape)
+                .background(if (state.charging) c.positive else if (state.level <= 20) c.danger else c.ink),
+        )
+    }
+}
+
+@Composable
+private fun PanelLinks(onOpen: (String) -> Unit) {
+    PanelLink("Battery usage", "battery") { onOpen(Intent.ACTION_POWER_USAGE_SUMMARY) }
+    PanelLink("Battery Saver", "bolt") { onOpen(Settings.ACTION_BATTERY_SAVER_SETTINGS) }
+}
+
+/** The battery details as a Liquid Glass popover: it grows out of the ring and blurs the screen behind it. */
+@Composable
+private fun GlassBatteryPanel(state: BatteryState, anchor: IntRect, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+    val c = Theme.c
+    val scope = rememberCoroutineScope()
+    val reduced = Theme.reduced
+    val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
+    val k = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { k.animateTo(1f, if (reduced) tween(150) else spring(dampingRatio = 0.78f, stiffness = 380f)) }
+    fun close() = scope.launch { k.animateTo(0f, tween(140, easing = Motion.easeOut)); onDismiss() }
+    val status = batteryStatus(state)
+    BackHandler { close() }
+    Box(
+        Modifier.fillMaxSize()
+            // A light dim pulls the panel forward; tapping outside closes it.
+            .drawBehind { drawRect(Color.Black.copy(alpha = (if (c.dark) 0.3f else 0.12f) * k.value.coerceIn(0f, 1f))) }
+            .pointerInput(Unit) { detectTapGestures { close() } },
+    ) {
+        Column(
+            Modifier
+                .layout { measurable, constraints ->
+                    val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        val x = (anchor.left - gap - p.width).coerceAtLeast(gap)
+                        val y = (anchor.top - gap * 2).coerceIn(gap, (constraints.maxHeight - p.height - gap).coerceAtLeast(gap))
+                        p.place(x, y)
+                    }
+                }
+                .width(248.dp)
+                .graphicsLayer {
+                    val s = if (reduced) 1f else 0.7f + 0.3f * k.value
+                    scaleX = s; scaleY = s; alpha = k.value.coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin(1f, 0.2f)
+                }
+                // Large surface with text: thicker glass than the tab pill (stronger blur).
+                .glass(com.kyant.shapes.RoundedRectangle(30.dp), blurAmount = 28.dp)
+                .clip(RoundedCornerShape(30.dp))
+                .background(if (c.dark) Color.Black.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.12f))
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(16.dp),
+        ) {
+            BatteryBody(state, status, k.value)
+            Spacer(Modifier.height(14.dp))
+            // A plain tinted fill, not more glass: glass is never stacked on glass.
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(if (c.dark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.55f))
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            ) { PanelLinks(onOpen) }
         }
     }
 }

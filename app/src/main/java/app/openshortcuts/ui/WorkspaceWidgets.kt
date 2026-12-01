@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
@@ -87,11 +88,11 @@ fun SkeletonRows(count: Int = 4) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         repeat(count) { i ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(c.fill.copy(alpha = alpha)))
+                Box(Modifier.size(32.dp).surfaceFill(c.fill.copy(alpha = alpha), 9.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Box(Modifier.fillMaxWidth(listOf(0.7f, 0.55f, 0.8f, 0.6f)[i % 4]).height(12.dp).clip(RoundedCornerShape(6.dp)).background(c.fill.copy(alpha = alpha)))
-                    Box(Modifier.fillMaxWidth(0.38f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c.fill.copy(alpha = alpha * 0.8f)))
+                    Box(Modifier.fillMaxWidth(listOf(0.7f, 0.55f, 0.8f, 0.6f)[i % 4]).height(12.dp).surfaceFill(c.fill.copy(alpha = alpha), 6.dp))
+                    Box(Modifier.fillMaxWidth(0.38f).height(10.dp).surfaceFill(c.fill.copy(alpha = alpha * 0.8f), 5.dp))
                 }
             }
         }
@@ -123,11 +124,11 @@ fun SkeletonCard(heightDp: Int = 78) {
 
     Card(Modifier.fillMaxWidth().height(heightDp.dp)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(c.fill.copy(alpha = alpha)))
+            Box(Modifier.size(34.dp).surfaceFill(c.fill.copy(alpha = alpha), 9.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.fillMaxWidth(0.68f).height(14.dp).clip(RoundedCornerShape(6.dp)).background(c.fill.copy(alpha = alpha)))
-                Box(Modifier.fillMaxWidth(0.42f).height(11.dp).clip(RoundedCornerShape(6.dp)).background(c.fill.copy(alpha = alpha * 0.8f)))
+                Box(Modifier.fillMaxWidth(0.68f).height(14.dp).surfaceFill(c.fill.copy(alpha = alpha), 6.dp))
+                Box(Modifier.fillMaxWidth(0.42f).height(11.dp).surfaceFill(c.fill.copy(alpha = alpha * 0.8f), 6.dp))
             }
         }
     }
@@ -346,9 +347,16 @@ fun ProgressRingWidget(widget: DashboardWidget, payload: Any?) {
 @Composable
 private fun BreakdownRow(label: String, value: String, valueColor: Color) {
     val c = Theme.c
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = Theme.t.small, color = c.ink3)
-        Text(value, style = Theme.t.label.copy(fontFeatureSettings = "tnum"), color = valueColor)
+    // A long email wraps before the "@" (a zero-width space allows it) instead of in the middle of the domain.
+    val shown = if (' ' !in value && value.indexOf('@') > 0) value.replace("@", "\u200B@") else value
+    // Label and value share the first line's baseline; the value takes the rest of the row and stays right-aligned.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(label, style = Theme.t.small, color = c.ink3, modifier = Modifier.widthIn(max = 150.dp).alignByBaseline())
+        Text(
+            shown, style = Theme.t.label.copy(fontFeatureSettings = "tnum"), color = valueColor,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f).alignByBaseline(),
+        )
     }
 }
 

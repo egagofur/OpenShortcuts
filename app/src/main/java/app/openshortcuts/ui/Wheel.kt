@@ -129,7 +129,7 @@ private fun Wheel(values: List<Int>, selected: Int, format: (Int) -> String, onS
 fun TimeWheels(h: Int, m: Int, onH: (Int) -> Unit, onM: (Int) -> Unit) {
     val c = Theme.c
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxWidth().height(ROW).clip(RoundedCornerShape(10.dp)).background(c.fill))
+        Box(Modifier.fillMaxWidth().height(ROW).surfaceFill(c.fill, 10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Wheel((0..23).toList(), h, { "%02d".format(it) }, onH, Modifier.width(72.dp))
             Text(":", style = Theme.t.title, color = c.ink, modifier = Modifier.padding(horizontal = 6.dp))

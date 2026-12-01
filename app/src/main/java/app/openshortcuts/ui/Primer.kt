@@ -160,7 +160,7 @@ fun PrimerSheet() {
             )
             Spacer(Modifier.height(10.dp))
             Box(
-                Modifier.fillMaxWidth().height(178.dp).clip(RoundedCornerShape(22.dp)).background(pitch.tint.color().copy(alpha = 0.12f)),
+                Modifier.fillMaxWidth().height(178.dp).surfaceFill(pitch.tint.color().copy(alpha = 0.12f), 22.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 AnimatedContent(
@@ -269,7 +269,7 @@ private fun DialogMock(p: Pitch) {
     val pressed = t in 0.38f..0.8f
     Box {
         Column(
-            Modifier.width(240.dp).clip(RoundedCornerShape(20.dp)).background(c.raised).padding(14.dp),
+            Modifier.width(240.dp).surfaceFill(c.raised, 20.dp).padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             IconTile(p.glyph, p.tint.color(), size = 30.dp)
@@ -282,7 +282,7 @@ private fun DialogMock(p: Pitch) {
                 contentAlignment = Alignment.Center,
             ) { Text(p.allow, style = Theme.t.small.copy(fontWeight = FontWeight.SemiBold), color = if (pressed) Color.White else c.accent) }
             Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(14.dp)).background(c.fill), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(28.dp).surfaceFill(c.fill, 14.dp), contentAlignment = Alignment.Center) {
                 Text("Don't allow", style = Theme.t.small, color = c.ink2)
             }
         }
@@ -297,7 +297,7 @@ private fun ToggleMock(p: Pitch) {
     val t = if (reduced) 0.6f else rememberTapLoop()
     val on = t in 0.45f..0.95f
     Box {
-        Column(Modifier.width(250.dp).clip(RoundedCornerShape(18.dp)).background(c.raised).padding(vertical = 10.dp)) {
+        Column(Modifier.width(250.dp).surfaceFill(c.raised, 18.dp).padding(vertical = 10.dp)) {
             Text(p.page, style = Theme.t.small, color = c.ink2, modifier = Modifier.padding(horizontal = 14.dp))
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -307,9 +307,9 @@ private fun ToggleMock(p: Pitch) {
                 IosSwitch(on, null)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(c.fill))
+                Box(Modifier.size(28.dp).surfaceFill(c.fill, 8.dp))
                 Spacer(Modifier.width(10.dp))
-                Box(Modifier.width(90.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c.fill))
+                Box(Modifier.width(90.dp).height(10.dp).surfaceFill(c.fill, 5.dp))
                 Spacer(Modifier.weight(1f))
                 IosSwitch(false, null)
             }

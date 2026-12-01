@@ -1,5 +1,7 @@
 package app.openshortcuts.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 
 import android.provider.Settings
@@ -97,7 +99,7 @@ data class Type(
     val token: TextStyle = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.01).em),
     val body: TextStyle = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
     val label: TextStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-    val small: TextStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+    val small: TextStyle = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
     val clock: TextStyle = TextStyle(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold,
         fontFeatureSettings = "tnum", letterSpacing = (-0.01).em),
 )
@@ -134,11 +136,23 @@ fun ShortcutsTheme(content: @Composable () -> Unit) {
     val reduced = remember {
         Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
+    val dark = when (Appearance.mode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
     CompositionLocalProvider(
-        LocalPalette provides if (isSystemInDarkTheme()) Dark else Light,
+        LocalPalette provides if (dark) Dark else Light,
         LocalReducedMotion provides reduced,
-        content = content,
-    )
+    ) {
+        // Full Liquid Glass: the whole app is a glass stage, so every glass surface has something to refract.
+        if (Appearance.glass) {
+            val overlay = remember { GlassOverlay() }
+            CompositionLocalProvider(LocalGlassOverlay provides overlay) {
+                GlassStage(Modifier.fillMaxSize(), chrome = { overlay.content?.invoke(this) }) { content() }
+            }
+        } else content()
+    }
 }
 
 /** A tint as a plain ARGB int, for places outside Compose like home-screen widgets. */

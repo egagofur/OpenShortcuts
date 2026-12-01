@@ -93,7 +93,7 @@ fun WorkspaceDataPicker(
                 }
                 if (ch.now.isNotBlank()) {
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(c.bg).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    Box(Modifier.surfaceFill(c.bg, 8.dp).padding(horizontal = 8.dp, vertical = 4.dp)) {
                         Text(ch.now, style = Theme.t.small, color = c.ink2, maxLines = 1)
                     }
                 }

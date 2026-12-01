@@ -55,7 +55,7 @@ Pick contacts, apps, times and dates from real pickers: a contact list with What
 
 ## Run them from anywhere
 
-- Tap a tile, or **hold its … button** to delete (with Undo)
+- Tap a tile to open it and run it from there; **hold a tile** to delete it (asks first, then offers Undo)
 - A **Home Screen icon** per shortcut and a **Quick Settings tile**
 - The app icon's long-press menu and launcher search
 - **Share sheet** and the text-selection menu, with the shared text as input
@@ -149,7 +149,7 @@ Everything is optional and asked for only when a shortcut needs it.
 
 ## Privacy
 
-No account, no analytics, no ads. Shortcuts are stored as JSON in the app's private storage. The network is used only for map tiles (OpenStreetMap) when you pick a place, and for *Describe a shortcut* if you add your own Claude API key, in which case only your sentence and your shortcut names are sent.
+No account, no analytics, no ads. Shortcuts are stored as JSON in the app's private storage. The network is used only for map tiles (OpenStreetMap) when you pick a place, for *Describe a shortcut* if you add your own Claude API key, in which case only your sentence and your shortcut names are sent, and for a check, at most once a day, of this repo's latest GitHub release so the app can offer an update.
 
 ## Build and test
 

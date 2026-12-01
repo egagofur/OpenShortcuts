@@ -136,13 +136,13 @@ fun ActivityScreen(automationId: String?, onBack: () -> Unit, onRunAgain: (short
                         val on = errorsOnly == v
                         Box(
                             Modifier.heightIn(min = 40.dp).pressable(scale = 0.96f, label = l) { errorsOnly = v }
-                                .clip(RoundedCornerShape(20.dp)).background(if (on) c.ink else c.fill).padding(horizontal = 16.dp, vertical = 9.dp),
+                                .surfaceFillUnless(on, if (on) c.ink else c.fill, 20.dp).padding(horizontal = 16.dp, vertical = 9.dp),
                             contentAlignment = Alignment.Center,
                         ) { Text(l, style = Theme.t.label, color = if (on) c.bg else c.ink) }
                     }
                     if (all.isNotEmpty()) Box(
                         Modifier.heightIn(min = 40.dp).pressable(scale = 0.96f, label = "Clear activity") { confirmClear = true }
-                            .clip(RoundedCornerShape(20.dp)).background(c.fill).padding(horizontal = 16.dp, vertical = 9.dp),
+                            .surfaceFill(c.fill, 20.dp).padding(horizontal = 16.dp, vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text("Clear", style = Theme.t.label, color = c.danger) }
                 }
@@ -191,7 +191,7 @@ fun RunDetailDialog(r: RunRecord, onDismiss: () -> Unit, onRunAgain: () -> Unit)
         r.error?.let {
             Spacer(Modifier.height(12.dp))
             Text(it, style = Theme.t.small, color = c.danger,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.1f)).padding(12.dp))
+                modifier = Modifier.fillMaxWidth().surfaceFill(c.danger.copy(alpha = 0.1f), 12.dp).padding(12.dp))
         }
         Spacer(Modifier.height(14.dp))
         Text("Steps", style = Theme.t.label, color = c.ink)

@@ -97,7 +97,7 @@ fun Avatar(name: String, photo: android.net.Uri?, size: Dp = 40.dp) {
 
 @Composable
 private fun WaBadge() {
-    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Tint.Green.color()).padding(horizontal = 6.dp, vertical = 2.dp)) {
+    Box(Modifier.surfaceFill(Tint.Green.color(), 6.dp).padding(horizontal = 6.dp, vertical = 2.dp)) {
         Text("WhatsApp", style = Theme.t.small.copy(fontSize = 11.sp, lineHeight = 14.sp), color = Color.White)
     }
 }
@@ -109,10 +109,10 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val density = LocalDensity.current
     var w by remember { mutableIntStateOf(0) }
     val x by animateDpAsState(with(density) { (w * selected).toDp() }, Motion.settle(), label = "seg")
-    Box(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(c.fill).padding(2.dp)) {
+    Box(Modifier.fillMaxWidth().height(36.dp).surfaceFill(c.fill, 10.dp).padding(2.dp)) {
         if (w > 0) Box(
             Modifier.offset(x = x).width(with(density) { w.toDp() }).height(32.dp)
-                .clip(RoundedCornerShape(8.dp)).background(c.raised),
+                .surfaceFill(c.raised, 8.dp),
         )
         Row(Modifier.fillMaxWidth()) {
             options.forEachIndexed { i, o ->
@@ -155,7 +155,7 @@ fun ContactPicker(
     if (!allowed) {
         Spacer(Modifier.height(12.dp))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.bg).padding(14.dp),
+            Modifier.fillMaxWidth().surfaceFill(c.bg, 16.dp).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconTile("person", Tint.Gray.color(), size = 32.dp)
@@ -164,7 +164,7 @@ fun ContactPicker(
             Spacer(Modifier.width(8.dp))
             Box(
                 Modifier.heightIn(min = 34.dp).pressable(label = "Allow Contacts") { ask.launch(Manifest.permission.READ_CONTACTS) }
-                    .clip(RoundedCornerShape(17.dp)).background(c.accentWash).padding(horizontal = 14.dp, vertical = 7.dp),
+                    .surfaceFill(c.accentWash, 17.dp).padding(horizontal = 14.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) { Text("Allow", style = Theme.t.label, color = c.accent) }
         }
@@ -307,7 +307,7 @@ fun DayTimePicker(current: String, daysAhead: Int = 6, onDone: (String) -> Unit)
             Box(
                 Modifier.heightIn(min = 36.dp).pressable(scale = 0.95f, label = label) {
                     if (!on) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); day = d }
-                }.clip(RoundedCornerShape(18.dp)).background(if (on) c.accent else c.fill).padding(horizontal = 14.dp, vertical = 8.dp),
+                }.surfaceFill(if (on) c.accent else c.fill, 18.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(label, style = Theme.t.label, color = if (on) Color.White else c.ink) }
         }

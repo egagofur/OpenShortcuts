@@ -96,7 +96,7 @@ private fun SharePicker(text: String, subject: String, onClose: () -> Unit) {
         ) {
             Text("Run with OpenShortcuts", style = Theme.t.title, color = c.ink)
             Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.bg).padding(12.dp)) {
+            Box(Modifier.fillMaxWidth().surfaceFill(c.bg, 14.dp).padding(12.dp)) {
                 Text(text, style = Theme.t.small.copy(fontSize = 14.sp), color = c.ink2, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             if (listed.isEmpty()) {
@@ -113,7 +113,7 @@ private fun SharePicker(text: String, subject: String, onClose: () -> Unit) {
                                 started = s.id
                                 runs.run(s, input = text, vars = mapOf("Shared Subject" to subject))
                             }
-                            .clip(RoundedCornerShape(14.dp)).background(c.bg).padding(horizontal = 12.dp, vertical = 10.dp),
+                            .surfaceFill(c.bg, 14.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconTile(s.glyph, s.tint.color(), size = 30.dp)

@@ -47,7 +47,7 @@ The **Android route** column says how a missing feature would be built. "Listene
 
 | Apple feature | OpenShortcuts | Notes / Android route |
 |---|---|---|
-| From the app | ✅ | Tap the tile; long-press to edit |
+| From the app | ✅ | Tap the tile, then Run; hold the tile to delete |
 | Automations | ✅ | See section 3 |
 | Add to Home Screen | ✅ | Details → Home Screen; icon in the shortcut's colour and glyph |
 | Home Screen widget | ❌ | App widget (Glance) |

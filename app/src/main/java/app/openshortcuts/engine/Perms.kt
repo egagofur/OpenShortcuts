@@ -16,25 +16,25 @@ import app.openshortcuts.model.ActionType
 import app.openshortcuts.model.Shortcut
 
 enum class Perm(val title: String, val why: String, val runtime: String? = null, val more: List<String> = emptyList()) {
-    NotificationListener("Notification access", "Lets OpenShortcuts see WhatsApp's call and press its Hang up button."),
-    Notifications("Notifications", "Shows what an automation did, and the optional “Ask before running” notice.",
+    NotificationListener("Notification access", "Lets OpenShortcuts hang up WhatsApp calls."),
+    Notifications("Notifications", "Run results and “Ask before running” alerts.",
         Manifest.permission.POST_NOTIFICATIONS),
-    Dnd("Do Not Disturb", "Turns Do Not Disturb on and off, and sets the ringer to silent."),
+    Dnd("Do Not Disturb", "Turns Do Not Disturb on or off, mutes ringer."),
     WriteSettings("Modify system settings", "Changes screen brightness."),
-    PhoneCalls("End phone calls", "Lets End Phone Call hang up regular cellular calls.", Manifest.permission.ANSWER_PHONE_CALLS),
-    Alarms("Alarms & reminders", "Runs automations at the exact minute you set."),
-    Battery("Unrestricted battery", "Stops the system from putting automations to sleep overnight."),
-    Autostart("Auto launch", "Lets OpenShortcuts start again by itself after the phone clears recent apps, so night automations still run."),
-    Accessibility("Lock screen", "Turn on OpenShortcuts under Accessibility to use the Lock Screen action. It reads nothing on screen."),
-    Call("Make phone calls", "Lets the Call action dial straight away instead of opening the dialer.", Manifest.permission.CALL_PHONE),
-    Sms("Send SMS", "Lets “Send SMS … automatically” send without opening Messages. Standard SMS charges apply.", Manifest.permission.SEND_SMS),
+    PhoneCalls("End phone calls", "Lets End Phone Call hang up regular calls.", Manifest.permission.ANSWER_PHONE_CALLS),
+    Alarms("Alarms & reminders", "Runs automations at the exact minute."),
+    Battery("Unrestricted battery", "Stops sleep from pausing automations."),
+    Autostart("Auto launch", "Restarts the app so night automations run."),
+    Accessibility("Lock screen", "Turn on in Accessibility. Reads nothing."),
+    Call("Make phone calls", "Dials at once, without opening the dialer.", Manifest.permission.CALL_PHONE),
+    Sms("Send SMS", "Sends texts silently. Carrier charges apply.", Manifest.permission.SEND_SMS),
     Calendar("Calendar", "Adds events and reads your upcoming ones.", Manifest.permission.WRITE_CALENDAR, listOf(Manifest.permission.READ_CALENDAR)),
-    Contacts("Contacts", "Lets you pick a person when a shortcut calls, texts, emails or sends a WhatsApp message. Only what you pick is saved.", Manifest.permission.READ_CONTACTS),
-    UsageAccess("Usage access", "Lets the App trigger see which app is on screen. Nothing is recorded or sent anywhere."),
-    Bluetooth("Nearby devices", "Lets the Bluetooth trigger see which device connected.", "android.permission.BLUETOOTH_CONNECT"),
-    BackgroundLocation("Location all the time", "Lets the Location trigger notice when you arrive or leave while the app is closed. Choose “Allow all the time”.", "android.permission.ACCESS_BACKGROUND_LOCATION"),
+    Contacts("Contacts", "Pick people for actions. Only picks are saved.", Manifest.permission.READ_CONTACTS),
+    UsageAccess("Usage access", "Shows the app on screen. Nothing is recorded."),
+    Bluetooth("Nearby devices", "Lets the Bluetooth trigger see what connects.", "android.permission.BLUETOOTH_CONNECT"),
+    BackgroundLocation("Location all the time", "Closed-app location triggers. Pick “Allow all the time”.", "android.permission.ACCESS_BACKGROUND_LOCATION"),
     Location("Location", "Gets your current location for “Get Current Location”.", Manifest.permission.ACCESS_FINE_LOCATION, listOf(Manifest.permission.ACCESS_COARSE_LOCATION)),
-    AutoSend("Automatic WhatsApp sending", "Optional. Lets “Send WhatsApp … automatically” press Send for you. It can only see WhatsApp, and only acts on a message your shortcut just typed.");
+    AutoSend("Automatic WhatsApp sending", "Optional. Sends only messages your shortcut typed.");
 
     fun granted(ctx: Context): Boolean = when (this) {
         NotificationListener -> CallWatcher.isEnabled(ctx)

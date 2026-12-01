@@ -141,7 +141,7 @@ fun Field(value: String, onChange: (String) -> Unit, placeholder: String, number
     val c = Theme.c
     val fr = remember { FocusRequester() }
     Box(
-        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(c.bg).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().height(52.dp).surfaceFill(c.bg, 16.dp).padding(horizontal = 16.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) Text(placeholder, style = Theme.t.body.copy(fontSize = 17.sp), color = c.ink3)
@@ -169,7 +169,7 @@ fun Field(value: String, onChange: (String) -> Unit, placeholder: String, number
 fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, surface: androidx.compose.ui.graphics.Color = Theme.c.card) {
     val c = Theme.c
     Row(
-        modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(16.dp)).background(surface)
+        modifier.fillMaxWidth().height(50.dp).surfaceFill(surface, 16.dp)
             .border(1.dp, c.hairline, RoundedCornerShape(16.dp)).padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -214,7 +214,7 @@ fun FormField(
         Text(label, style = Theme.t.small, color = if (error != null) c.danger else c.ink2)
         Spacer(Modifier.height(6.dp))
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(c.bg)
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).surfaceFill(c.bg, 16.dp)
                 .border(if (error != null) 1.5.dp else 1.dp, if (error != null) c.danger else c.hairline, RoundedCornerShape(16.dp))
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             contentAlignment = Alignment.CenterStart,
@@ -372,7 +372,7 @@ fun DetailsDialog(
     DuoDialog(onDismiss) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val tint by androidx.compose.animation.animateColorAsState(s.tint.color(), tween(220, easing = Motion.easeOut), label = "tint")
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(15.dp)).background(tint), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(56.dp).surfaceFill(tint, 15.dp), contentAlignment = Alignment.Center) {
                 androidx.compose.animation.AnimatedContent(
                     s.glyph, label = "glyph",
                     transitionSpec = {
@@ -438,7 +438,7 @@ fun DetailsDialog(
                     val fill by androidx.compose.animation.animateColorAsState(if (on) s.tint.color() else c.card, tween(180, easing = Motion.easeOut), label = "iconFill")
                     Box(
                         Modifier.size(40.dp).pressable(scale = 0.88f, label = g) { view.tick(); edit { it.copy(glyph = g) } }
-                            .clip(RoundedCornerShape(11.dp)).background(fill),
+                            .surfaceFill(fill, 11.dp),
                         contentAlignment = Alignment.Center,
                     ) { Glyph(g, if (on) androidx.compose.ui.graphics.Color.White else c.ink2, size = 22.dp) }
                 }
@@ -500,7 +500,7 @@ fun ResultDialog(r: Runner.Result, onDismiss: () -> Unit, onSetup: () -> Unit) {
             }
         }
         r.shown.forEach {
-            Box(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(c.bg).padding(16.dp)) {
+            Box(Modifier.fillMaxWidth().padding(bottom = 8.dp).surfaceFill(c.bg, 16.dp).padding(16.dp)) {
                 Text(it, style = Theme.t.body.copy(fontSize = 17.sp), color = c.ink)
             }
         }
@@ -581,7 +581,7 @@ fun VariableChips(names: List<String>, onInsert: (String) -> Unit) {
     Column {
         Row(
             Modifier.pressable(scale = 0.95f, label = if (open) "Hide variables" else "Show variables") { open = !open }
-                .clip(RoundedCornerShape(10.dp)).background(c.fill).padding(horizontal = 10.dp, vertical = 6.dp),
+                .surfaceFill(c.fill, 10.dp).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Glyph("braces", c.ink2, size = 14.dp)
@@ -599,7 +599,7 @@ fun VariableChips(names: List<String>, onInsert: (String) -> Unit) {
                 names.forEach { n ->
                     Row(
                         Modifier.pressable(scale = 0.95f, label = "Insert $n") { onInsert("{$n}") }
-                            .clip(RoundedCornerShape(10.dp)).background(c.accentWash).padding(horizontal = 9.dp, vertical = 5.dp),
+                            .surfaceFill(c.accentWash, 10.dp).padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Glyph("braces", c.accent, size = 14.dp)
@@ -667,7 +667,7 @@ fun ImportDialog(
         }
         Spacer(Modifier.height(16.dp))
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.bg).padding(12.dp),
+            Modifier.fillMaxWidth().surfaceFill(c.bg, 16.dp).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             s.actions.filterNot { it.type.isMarker }.take(10).forEach { a ->
@@ -683,7 +683,7 @@ fun ImportDialog(
         automation?.let { a ->
             Spacer(Modifier.height(12.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.bg).padding(12.dp),
+                Modifier.fillMaxWidth().surfaceFill(c.bg, 16.dp).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconTile(a.kind.glyph(), a.kind.tint().color(), size = 28.dp)

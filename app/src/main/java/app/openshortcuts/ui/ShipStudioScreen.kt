@@ -505,7 +505,7 @@ fun ShipStudioScreen(adapterId: String, widgetId: String, onBack: () -> Unit) {
             Spacer(Modifier.weight(1f))
             note?.let {
                 Text(it, style = Theme.t.small, color = Color.White, maxLines = 2,
-                    modifier = Modifier.weight(3f).clip(RoundedCornerShape(12.dp)).background(Color(0x99000000)).padding(horizontal = 10.dp, vertical = 6.dp))
+                    modifier = Modifier.weight(3f).surfaceFill(Color(0x99000000), 12.dp).padding(horizontal = 10.dp, vertical = 6.dp))
                 LaunchedEffect(it) { kotlinx.coroutines.delay(3500); note = null }
                 Spacer(Modifier.width(8.dp))
             }
@@ -633,7 +633,11 @@ private fun Panel(heightFrac: Float, onDismiss: () -> Unit, content: @Composable
         Modifier.fillMaxWidth().heightIn(max = maxH)
             .graphicsLayer { translationY = drag.value }
             .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-            .background(Theme.c.card),
+            .then(
+                if (contentGlass) Modifier.glass(com.kyant.shapes.RoundedRectangle(22.dp)).background(Theme.c.card.copy(alpha = 0.6f))
+                    .border(1.dp, Color.White.copy(alpha = if (Theme.c.dark) 0.35f else 0.7f), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                else Modifier.background(Theme.c.card)
+            ),
     ) {
         // The grab handle: drag it down to close.
         Box(
@@ -789,7 +793,7 @@ private fun HowCountedDialog(baseUrl: String, stats: ShipStats, complete: Boolea
         Spacer(Modifier.height(16.dp))
 
         // Where it comes from.
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill).padding(14.dp)) {
+        Column(Modifier.fillMaxWidth().surfaceFill(c.fill, 18.dp).padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconTile(glyph, c.accent, size = 28.dp)
                 Spacer(Modifier.width(10.dp))
@@ -811,7 +815,7 @@ private fun HowCountedDialog(baseUrl: String, stats: ShipStats, complete: Boolea
         if (!complete) {
             Spacer(Modifier.height(10.dp))
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.accent.copy(alpha = 0.10f)).padding(12.dp),
+                Modifier.fillMaxWidth().surfaceFill(c.accent.copy(alpha = 0.10f), 14.dp).padding(12.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 Box(Modifier.padding(top = 2.dp)) { Glyph("info", c.accent, 15.dp) }
@@ -827,7 +831,7 @@ private fun HowCountedDialog(baseUrl: String, stats: ShipStats, complete: Boolea
         Spacer(Modifier.height(16.dp))
         Text("On this card", style = Theme.t.small, color = c.ink3, modifier = Modifier.padding(start = 2.dp))
         Spacer(Modifier.height(6.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill)) {
+        Column(Modifier.fillMaxWidth().surfaceFill(c.fill, 18.dp)) {
             rows.forEachIndexed { i, (label, value, meaning) ->
                 if (i > 0) Box(Modifier.padding(start = 14.dp).fillMaxWidth().height(1.dp).background(c.hairline))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -932,8 +936,8 @@ private fun TextPanel(
     options.forEachIndexed { i, line ->
         val on = spec.headline == null && spec.headlineIdx == i
         Box(
-            Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp))
-                .background(if (on) c.ink else c.fill)
+            Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                .surfaceFillUnless(on, if (on) c.ink else c.fill, 14.dp)
                 .pressable(scale = 0.98f, label = line) { onChange(spec.copy(headlineIdx = i, headline = null)) }
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) { Text(line, style = Theme.t.label, color = if (on) c.bg else c.ink) }
@@ -971,7 +975,7 @@ private fun FontChips(fonts: List<ShipFonts.Face>, selected: String, onImport: (
             val family = remember(f.key) { androidx.compose.ui.text.font.FontFamily(ShipFonts.typeface(f.key, 700)) }
             Box(
                 Modifier.heightIn(min = 40.dp).pressable(scale = 0.96f, label = f.label) { onPick(f.key) }
-                    .clip(RoundedCornerShape(20.dp)).background(if (on) c.ink else c.fill)
+                    .surfaceFillUnless(on, if (on) c.ink else c.fill, 20.dp)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(f.label, style = Theme.t.label.copy(fontFamily = family), color = if (on) c.bg else c.ink, maxLines = 1) }
@@ -1032,7 +1036,7 @@ private fun PhotoSource(glyph: String, label: String, modifier: Modifier, onClic
     val c = Theme.c
     Column(
         modifier.heightIn(min = 84.dp).pressable(scale = 0.96f, label = label, onClick = onClick)
-            .clip(RoundedCornerShape(20.dp)).background(c.fill)
+            .surfaceFill(c.fill, 20.dp)
             .padding(horizontal = 12.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -1134,8 +1138,7 @@ private fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     Box(
         Modifier.heightIn(min = 40.dp).pressable(scale = 0.96f, label = text, onClick = onClick)
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (on) c.ink else c.fill)
+            .surfaceFillUnless(on, if (on) c.ink else c.fill, 20.dp)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = Theme.t.label, color = if (on) c.bg else c.ink, maxLines = 1) }

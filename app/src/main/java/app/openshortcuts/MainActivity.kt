@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.statusBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        app.openshortcuts.ui.Appearance.init(this)
         setContent { ShortcutsTheme { App() } }
         if (savedInstanceState == null) receive(intent)
     }
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App() {
     val ctx = LocalContext.current
+    app.openshortcuts.ui.UpdatePrompt()
     val lib by Store.library.collectAsStateWithLifecycle()
     val navScope = androidx.compose.runtime.rememberCoroutineScope()
     val nav = remember { app.openshortcuts.ui.NavState<Route>(Route.Home, navScope) }

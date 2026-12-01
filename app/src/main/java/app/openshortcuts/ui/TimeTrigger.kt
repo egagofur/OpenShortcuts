@@ -152,7 +152,7 @@ fun TimeTriggerCard(a: Automation, onChange: (Automation) -> Unit, pickTime: (Lo
                             val on = m == a.every
                             Box(
                                 Modifier.weight(1f).height(48.dp).pressable(scale = 0.95f, label = everyLabel(m)) { onChange(a.copy(every = m)); dialog = null }
-                                    .clip(RoundedCornerShape(14.dp)).background(if (on) c.accent else c.bg),
+                                    .surfaceFill(if (on) c.accent else c.bg, 14.dp),
                                 contentAlignment = Alignment.Center,
                             ) { Text(everyLabel(m), style = Theme.t.label, color = if (on) Color.White else c.ink) }
                         }

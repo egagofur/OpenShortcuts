@@ -229,7 +229,7 @@ fun WelcomeScreen(onContinue: () -> Unit, onNotNow: () -> Unit) {
     val reduced = Theme.reduced
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val rows = listOf(
-        Triple("layers" to Tint.Blue, "Shortcuts", "Put steps together, like ending a WhatsApp call and turning on Do Not Disturb, and run them with one tap."),
+        Triple("layers" to Tint.Blue, "Shortcuts", "Put steps together, like ending a WhatsApp call and turning on Do Not Disturb, and run them whenever you like."),
         Triple("clock" to Tint.Orange, "Automation", "Shortcuts can run on their own: at bedtime, when you plug in, or when a call runs late."),
         Triple("lock" to Tint.Green, "Stays on your phone", "Your shortcuts run right here on this phone. No account, no tracking."),
     )

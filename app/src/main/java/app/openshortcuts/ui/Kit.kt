@@ -236,7 +236,8 @@ fun Card(
     shape: Shape = RoundedCornerShape(Dimens.cardRadius),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.clip(shape).background(Theme.c.card), content = content)
+    val surface = if (contentGlass) Modifier.glass(com.kyant.shapes.RoundedRectangle(Dimens.cardRadius)) else Modifier.background(Theme.c.card)
+    Column(modifier.clip(shape).then(surface), content = content)
 }
 
 @Composable
@@ -331,21 +332,46 @@ fun BatteryRing(state: BatteryState, replay: Int = 0) {
         ).value
     } else 0f
 
-    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+    // A tap flashes the glass disc (it swells and brightens), then it settles.
+    val flash = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(replay) {
+        if (replay > 0 && !reduced) { flash.snapTo(1f); flash.animateTo(0f, tween(450, easing = Motion.easeOut)) }
+    }
+    // Full glass: the ring sits on a round piece of glass instead of bare background.
+    Box(
+        // The disc is wider than the ring, so a band of clear glass shows around it.
+        if (Appearance.glass) Modifier.size(50.dp).glass(com.kyant.shapes.Capsule(), pressed = flash.value > 0.5f)
+            .clip(CircleShape)
+            // Light caught from above, fading out, with a faint bounce at the bottom.
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to Color.White.copy(alpha = (if (c.dark) 0.18f else 0.9f) + 0.1f * flash.value),
+                0.5f to Color.White.copy(alpha = (if (c.dark) 0.04f else 0.25f) + 0.1f * flash.value),
+                1f to Color.White.copy(alpha = (if (c.dark) 0.10f else 0.65f) + 0.1f * flash.value),
+            ))
+            .border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color.White.copy(alpha = if (c.dark) 0.55f else 1f),
+                0.5f to (if (c.dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)),
+                1f to Color.White.copy(alpha = if (c.dark) 0.35f else 0.9f),
+            ), CircleShape)
+        else Modifier.size(40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.size(38.dp)) {
             val w = 3.dp.toPx()
+            // On glass the charge glow stays faint; a strong fill reads as a solid green button.
+            val glowStrength = if (Appearance.glass) 0.4f else 1f
             val inset = w / 2
             val sz = Size(size.width - w, size.height - w)
             if (ripple.value < 1f) {
                 val r = size.minDimension / 2 * (1f + 0.35f * ripple.value)
                 drawCircle(c.positive.copy(alpha = 0.45f * (1f - ripple.value)), r, style = Stroke(2.dp.toPx()))
             }
-            if (glow > 0f) drawCircle(c.positive.copy(alpha = glow), size.minDimension / 2 - w)
+            if (glow > 0f) drawCircle(c.positive.copy(alpha = glow * glowStrength), size.minDimension / 2 - w)
             drawArc(c.fill, 0f, 360f, false, Offset(inset, inset), sz, style = Stroke(w))
             drawArc(arc, -90f, 360f * level * sweep.value, false, Offset(inset, inset), sz, style = Stroke(w, cap = StrokeCap.Round))
         }
         if (bolt > 0.01f) {
-            Glyph("boltFill", c.positive, size = 10.dp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 7.dp)
+            Glyph("boltFill", c.positive, size = 10.dp, modifier = Modifier.align(Alignment.TopCenter).padding(top = if (Appearance.glass) 12.dp else 7.dp)
                 .graphicsLayer {
                     val k = 0.6f + 0.4f * bolt; scaleX = k; scaleY = k; alpha = bolt.coerceIn(0f, 1f)
                 })
@@ -467,7 +493,8 @@ fun DuoDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit
                 .fillMaxWidth()
                 .graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value }
                 .clip(RoundedCornerShape(30.dp))
-                .background(if (frosted) Theme.c.card.copy(alpha = 0.82f) else Theme.c.card)
+                .then(if (contentGlass) Modifier.glass(com.kyant.shapes.RoundedRectangle(30.dp))
+                    else Modifier.background(if (frosted) Theme.c.card.copy(alpha = 0.82f) else Theme.c.card))
                 .border(0.75.dp, Color.White.copy(alpha = if (Theme.c.dark) 0.12f else 0.5f), RoundedCornerShape(30.dp))
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
@@ -492,8 +519,7 @@ private fun ButtonBox(text: String, modifier: Modifier, fill: Color, ink: Color,
         modifier
             .heightIn(min = 50.dp)
             .pressable(label = text, onClick = onClick)
-            .clip(RoundedCornerShape(25.dp))
-            .background(fill)
+            .surfaceFill(fill, 25.dp)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {

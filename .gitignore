@@ -22,3 +22,7 @@ keystore.properties
 # Marketplace workspaces ship with the app and on GitHub; they hold no tokens or personal hosts.
 !marketplace/workspaces/*.osadapter
 local-adapters/
+
+# Not part of the app: marketing assets and local tool settings
+marketing/
+.claude/

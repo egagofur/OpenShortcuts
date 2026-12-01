@@ -166,7 +166,7 @@ fun MapPicker(start: Picked?, onDismiss: () -> Unit, onDone: (Picked) -> Unit) {
                 }
                 if (results.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.raised)) {
+                    Column(Modifier.fillMaxWidth().surfaceFill(c.raised, 16.dp)) {
                         results.forEach { r ->
                             SettingsRow((0..r.maxAddressLineIndex).joinToString(", ") { r.getAddressLine(it) }.ifBlank { r.featureName ?: "Place" }, "pin", Tint.Red.color(), onClick = {
                                 map?.controller?.animateTo(GeoPoint(r.latitude, r.longitude), 17.0, 600L)
@@ -180,7 +180,7 @@ fun MapPicker(start: Picked?, onDismiss: () -> Unit, onDone: (Picked) -> Unit) {
             Column(
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp).widthIn(max = 520.dp).fillMaxWidth()
                     .shadow(if (c.dark) 0.dp else 20.dp, RoundedCornerShape(26.dp), ambientColor = c.shadow, spotColor = c.shadow)
-                    .clip(RoundedCornerShape(26.dp)).background(c.raised).padding(18.dp),
+                    .surfaceFill(c.raised, 26.dp).padding(18.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

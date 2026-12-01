@@ -154,7 +154,7 @@ fun AddWidgetDialog(
                         error = err?.let { "Couldn't load: $it" })
                     Spacer(Modifier.width(8.dp))
                     Box(
-                        Modifier.padding(top = 26.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(c.accent)
+                        Modifier.padding(top = 26.dp).height(52.dp).surfaceFill(c.accent, 16.dp)
                             .pressable(scale = 0.96f, label = "Load endpoint") { load() }
                             .padding(horizontal = 18.dp),
                         contentAlignment = Alignment.Center,
@@ -218,7 +218,7 @@ fun AddWidgetDialog(
                         }
                         Text(
                             raw, style = Theme.t.small.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp), color = c.ink2,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp)).background(c.fill)
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).surfaceFill(c.fill, 12.dp)
                                 .verticalScroll(rememberScrollState()).padding(10.dp),
                         )
                     }
@@ -304,7 +304,7 @@ private fun EndpointPicker(adapter: app.openshortcuts.model.WorkspaceAdapter, on
     val l = list
     if (!open) {
         // Where the endpoints can come from: the API's own docs, a file on the phone, or a link.
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill).padding(14.dp)) {
+        Column(Modifier.fillMaxWidth().surfaceFill(c.fill, 16.dp).padding(14.dp)) {
             Text(if (l != null) "${l.size} endpoints from the API docs" else "Pick from the API docs", style = Theme.t.label, color = c.ink)
             Text(
                 if (loading) "Reading the API description…" else "Optional. An OpenAPI or Swagger JSON lists every endpoint, so you don't have to type one.",
@@ -344,7 +344,7 @@ private fun EndpointPicker(adapter: app.openshortcuts.model.WorkspaceAdapter, on
     Spacer(Modifier.height(6.dp))
     val q = query.trim()
     val shown = l.filter { q.isEmpty() || "${it.path} ${it.summary} ${it.tag}".contains(q, ignoreCase = true) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill)) {
+    Column(Modifier.fillMaxWidth().surfaceFill(c.fill, 14.dp)) {
         shown.take(8).forEach { e ->
             Column(
                 Modifier.fillMaxWidth().pressable(scale = 0.98f, label = e.path) { onPick(e.path); open = false }
@@ -370,7 +370,7 @@ private fun EndpointPicker(adapter: app.openshortcuts.model.WorkspaceAdapter, on
 private fun SmallButton(text: String, glyph: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Theme.c
     Row(
-        modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(c.card)
+        modifier.heightIn(min = 44.dp).surfaceFill(c.card, 14.dp)
             .border(1.dp, c.hairline, RoundedCornerShape(14.dp))
             .pressable(scale = 0.96f, label = text, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -178,7 +178,13 @@ fun EditorScreen(shortcut: Shortcut, runs: RunController, onBack: () -> Unit, on
             )
         }
         Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxSize()) {
+            GlassStage(Modifier.weight(1f).fillMaxSize(), chrome = {
+                if (!docked) sheet(Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Start))
+                    .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))
+                    .padding(start = 14.dp, bottom = 14.dp), false)
+            }) {
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize()
@@ -193,7 +199,7 @@ fun EditorScreen(shortcut: Shortcut, runs: RunController, onBack: () -> Unit, on
                         Row(
                             Modifier.fillMaxWidth().padding(bottom = 12.dp)
                                 .pressable(label = "Allow what this shortcut needs") { Primer.ask(missing, s.name) }
-                                .clip(RoundedCornerShape(18.dp)).background(c.card).padding(14.dp),
+                                .surfaceFill(c.card, 18.dp).padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Glyph("info", c.danger, size = 20.dp)
@@ -240,12 +246,6 @@ fun EditorScreen(shortcut: Shortcut, runs: RunController, onBack: () -> Unit, on
                         }
                     }
                 }
-
-                if (!docked) sheet(Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Start))
-                    .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))
-                    .padding(start = 14.dp, bottom = 14.dp), false)
             }
             if (docked) sheet(Modifier
                 .width(310.dp)
@@ -285,7 +285,7 @@ private fun EditorHeader(s: Shortcut, onDetails: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Text(s.name, style = Theme.t.title, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).background(c.fill), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(24.dp).surfaceFill(c.fill, 12.dp), contentAlignment = Alignment.Center) {
             Glyph("chevronDown", c.ink2, size = 16.dp)
         }
     }
@@ -443,7 +443,11 @@ private fun ActionSheet(
             .then(if (docked) Modifier.fillMaxHeight() else Modifier.fillMaxWidth().height(h))
             .shadow(if (c.dark) 0.dp else 24.dp, RoundedCornerShape(34.dp), ambientColor = c.shadow, spotColor = c.shadow)
             .clip(RoundedCornerShape(34.dp))
-            .background(c.raised)
+            .then(
+                if (contentGlass) Modifier.glass(com.kyant.shapes.RoundedRectangle(34.dp), blurAmount = 28.dp)
+                    .background(c.raised.copy(alpha = 0.4f + 0.52f * open.coerceIn(0f, 1f)), RoundedCornerShape(34.dp))
+                else Modifier.background(c.raised)
+            )
             .draggable(
                 drag, Orientation.Vertical, enabled = !docked,
                 onDragStarted = { raw = progress.value },
@@ -465,7 +469,7 @@ private fun ActionSheet(
                 .fillMaxWidth()
                 .height(46.dp)
                 .clip(RoundedCornerShape(23.dp))
-                .background(c.fill)
+                .background(if (contentGlass) c.ink.copy(alpha = 0.10f) else c.fill)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -158,7 +158,7 @@ fun BoxScope.UndoBar(text: String?, action: String, onAction: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Box(
                 Modifier.heightIn(min = 40.dp).pressable(label = action, onClick = onAction)
-                    .clip(RoundedCornerShape(20.dp)).background(c.accent).padding(horizontal = 16.dp, vertical = 9.dp),
+                    .surfaceFill(c.accent, 20.dp).padding(horizontal = 16.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(action, style = Theme.t.label, color = Color.White, maxLines = 1) }
         }
@@ -178,7 +178,8 @@ fun SettingsGroup(
             Text(title.uppercase(), style = Theme.t.small.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(0.6f, androidx.compose.ui.unit.TextUnitType.Sp)),
                 color = c.ink2, modifier = Modifier.padding(start = 14.dp, bottom = 6.dp))
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(surface), content = content)
+        val fill = if (contentGlass) Modifier.glass(com.kyant.shapes.RoundedRectangle(18.dp)) else Modifier.background(surface)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).then(fill), content = content)
         if (footer != null) {
             Text(footer, style = Theme.t.small, color = c.ink2, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp))
         }

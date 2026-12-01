@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -52,7 +53,7 @@ private val GROUPS = listOf(
     Group("Automations", "These keep night automations on time and alive while the screen is off.",
         listOf(Perm.NotificationListener, Perm.Notifications, Perm.Alarms, Perm.Battery, Perm.Autostart, Perm.UsageAccess, Perm.Bluetooth)),
     Group("Send WhatsApp while locked",
-        "Then a WhatsApp message goes out even while the phone is locked: it wakes, sends and locks again. When the phone asks for a PIN anyway (after a restart, or after a few hours unused), the message waits and sends when you unlock.",
+        "Sends WhatsApp while locked. If a PIN is needed, it waits until you unlock.",
         listOf(Perm.AutoSend, Perm.Accessibility), smartLock = true),
     Group("Phone control", null,
         listOf(Perm.Dnd, Perm.WriteSettings, Perm.PhoneCalls)),
@@ -109,9 +110,30 @@ fun SetupScreen(tick: Int, onBack: () -> Unit) {
             Column(Modifier.padding(top = 18.dp, bottom = 20.dp)) {
                 Text("Setup", style = Theme.t.large, color = c.ink)
                 Spacer(Modifier.height(2.dp))
-                Text("Only what your shortcuts use is listed. Everything else stays off until a shortcut needs it.",
+                Text("Only what your shortcuts need is listed. The rest stays off.",
                     style = Theme.t.small, color = c.ink2)
             }
+
+            SettingsGroup("Appearance", "In light mode, only the bar and popovers are glass.", surface = c.card) {
+                val modes = ThemeMode.entries
+                SettingsRow(
+                    "Theme", "moon", Tint.Indigo.color(),
+                    subtitle = "${Appearance.mode.label}. Tap to change.",
+                    actionLabel = "Theme ${Appearance.mode.label}",
+                    onClick = { Appearance.pickMode(modes[(modes.indexOf(Appearance.mode) + 1) % modes.size]) },
+                ) {
+                    Glyph("chevronRight", c.ink3, size = 16.dp)
+                }
+                SettingsDivider()
+                SettingsRow(
+                    "Full Liquid Glass", "sparkle", Tint.Blue.color(),
+                    subtitle = "Glass bar, popovers and more",
+                    onClick = { Appearance.pickGlass(!Appearance.glass) },
+                ) {
+                    DuoSwitch(Appearance.glass) { Appearance.pickGlass(it) }
+                }
+            }
+            Spacer(Modifier.height(22.dp))
 
             val groups = buildList {
                 add(Group("Your shortcuts use", if (needed.isEmpty()) "Nothing yet. You'll be asked when a shortcut needs something." else "Each one is asked for with a short explanation, one at a time.", needed))
@@ -135,7 +157,7 @@ fun SetupScreen(tick: Int, onBack: () -> Unit) {
                                 if (yes) Box(Modifier.size(26.dp).clip(CircleShape).background(c.positive), contentAlignment = Alignment.Center) {
                                     Glyph("check", Color.White, size = 16.dp, label = "Allowed")
                                 } else Box(
-                                    Modifier.heightIn(min = 34.dp).clip(RoundedCornerShape(17.dp)).background(c.accentWash)
+                                    Modifier.heightIn(min = 34.dp).surfaceFill(c.accentWash, 17.dp)
                                         .padding(horizontal = 14.dp, vertical = 7.dp),
                                     contentAlignment = Alignment.Center,
                                 ) { Text("Allow", style = Theme.t.label, color = c.accent, maxLines = 1) }
@@ -207,7 +229,7 @@ private fun SmartLockRow() {
         },
     ) {
         Box(
-            Modifier.heightIn(min = 34.dp).clip(RoundedCornerShape(17.dp)).background(c.accentWash).padding(horizontal = 14.dp, vertical = 7.dp),
+            Modifier.heightIn(min = 34.dp).surfaceFill(c.accentWash, 17.dp).padding(horizontal = 14.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center,
         ) { Text("Open", style = Theme.t.label, color = c.accent, maxLines = 1) }
     }

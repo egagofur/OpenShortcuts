@@ -74,7 +74,7 @@ fun DescribeDialog(onDismiss: () -> Unit, onDraft: (Describe.Draft) -> Unit) {
         } else {
             val focus = remember { FocusRequester() }
             Box(
-                Modifier.fillMaxWidth().heightIn(min = 110.dp).clip(RoundedCornerShape(16.dp)).background(c.bg).padding(14.dp),
+                Modifier.fillMaxWidth().heightIn(min = 110.dp).surfaceFill(c.bg, 16.dp).padding(14.dp),
             ) {
                 if (text.isEmpty()) Text("e.g. When Mama messages me after 23:00, reply that I'm asleep",
                     style = Theme.t.body.copy(fontSize = 17.sp), color = c.ink3)
@@ -92,7 +92,7 @@ fun DescribeDialog(onDismiss: () -> Unit, onDraft: (Describe.Draft) -> Unit) {
                     EXAMPLES.forEach { e ->
                         Box(
                             Modifier.pressable(scale = 0.97f, label = "Use example") { text = e }
-                                .clip(RoundedCornerShape(12.dp)).background(c.accentWash).padding(horizontal = 10.dp, vertical = 7.dp),
+                                .surfaceFill(c.accentWash, 12.dp).padding(horizontal = 10.dp, vertical = 7.dp),
                         ) { Text(e, style = Theme.t.small, color = c.accent) }
                     }
                 }

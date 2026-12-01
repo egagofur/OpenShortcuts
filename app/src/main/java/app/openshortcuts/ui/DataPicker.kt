@@ -214,7 +214,7 @@ fun JsonPicker(root: Any?, active: DataSlot?, used: Set<String> = emptySet(), on
     SearchField(query, { query = it }, "Search fields", surface = c.fill)
     Spacer(Modifier.height(8.dp))
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().surfaceFill(c.fill, 16.dp).padding(vertical = 6.dp),
     ) {
         if (shown.isEmpty()) Text(if (q.isEmpty()) preview(root) else "No field matches “$q”.", style = Theme.t.small, color = c.ink2, modifier = Modifier.padding(12.dp))
         shown.forEach { n ->
@@ -253,7 +253,7 @@ fun JsonPicker(root: Any?, active: DataSlot?, used: Set<String> = emptySet(), on
                 }
                 if (pickable) {
                     Spacer(Modifier.width(8.dp))
-                    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(c.accent.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Box(Modifier.surfaceFill(c.accent.copy(alpha = 0.14f), 8.dp).padding(horizontal = 10.dp, vertical = 4.dp)) {
                         Text("Use", style = Theme.t.small, color = c.accent)
                     }
                 }

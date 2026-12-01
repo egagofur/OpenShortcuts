@@ -197,7 +197,7 @@ private fun MarketChip(text: String, on: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     Box(
         Modifier.heightIn(min = 40.dp).pressable(scale = 0.96f, label = text, onClick = onClick)
-            .clip(RoundedCornerShape(20.dp)).background(if (on) c.ink else c.fill)
+            .surfaceFillUnless(on, if (on) c.ink else c.fill, 20.dp)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = Theme.t.label, color = if (on) c.bg else c.ink, maxLines = 1) }

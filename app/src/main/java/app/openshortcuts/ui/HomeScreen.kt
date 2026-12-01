@@ -188,8 +188,11 @@ private fun ShortcutGrid(
         }
         if (missing.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { SetupBanner(missing) { Primer.ask(missing) } }
         items(lib.shortcuts, key = { it.id }) { s ->
-            ShortcutTile(s, running = runs.running == s.id, done = runs.done == s.id, failed = runs.failed == s.id,
-                onRun = { runs.run(s) }, onEdit = { onEdit(s) }, onDelete = { onDelete(s) })
+            ShortcutTile(
+                s, autoCount = lib.automations.count { it.shortcutId == s.id },
+                running = runs.running == s.id, done = runs.done == s.id, failed = runs.failed == s.id,
+                onEdit = { onEdit(s) }, onDelete = { onDelete(s) },
+            )
         }
         if (lib.shortcuts.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Text("Tap + to make your first shortcut.", style = Theme.t.body, color = Theme.c.ink2)
@@ -219,13 +222,25 @@ private fun SetupBanner(missing: List<Perm>, onSetup: () -> Unit) {
 }
 
 @Composable
-private fun ShortcutTile(s: Shortcut, running: Boolean, done: Boolean, failed: Boolean, onRun: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val hold = remember { androidx.compose.animation.core.Animatable(0f) }
+private fun ShortcutTile(
+    s: Shortcut, autoCount: Int, running: Boolean, done: Boolean, failed: Boolean,
+    onEdit: () -> Unit, onDelete: () -> Unit,
+) {
+    val c = Theme.c
     val base = s.tint.color()
     val view = androidx.compose.ui.platform.LocalView.current
     val reduced = Theme.reduced
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val hold = remember { androidx.compose.animation.core.Animatable(0f) }
     val pop = remember { androidx.compose.animation.core.Animatable(1f) }
     val shake = remember { androidx.compose.animation.core.Animatable(0f) }
+    var pressed by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
+    val press by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed && !reduced) 0.97f else 1f, Motion.settle(), label = "tilePress",
+    )
+    val onEditNow by androidx.compose.runtime.rememberUpdatedState(onEdit)
+    val onDeleteNow by androidx.compose.runtime.rememberUpdatedState(onDelete)
     LaunchedEffect(done) {
         if (done) {
             view.confirm()
@@ -254,22 +269,58 @@ private fun ShortcutTile(s: Shortcut, running: Boolean, done: Boolean, failed: B
             label = "breathe",
         ).value
     } else 1f
+
+    // Hold the tile: it fills red, shows a download glyph, and asks before deleting.
+    // A quick tap opens the shortcut's detail. Holding and then letting go early cancels.
+    fun fadeBack() {
+        scope.launch { hold.animateTo(0f, androidx.compose.animation.core.tween(180, easing = Motion.easeOut)) }
+    }
+
     Box(
         Modifier
             .fillMaxWidth()
             .height(108.dp)
-            .graphicsLayer { val k = pop.value - 0.05f * hold.value; scaleX = k; scaleY = k; translationX = shake.value * density; alpha = breathe }
-            .pressable(label = "Run ${s.name}", onLongClick = onEdit, onClick = onRun)
+            .graphicsLayer {
+                val k = press * pop.value * (1f - 0.04f * hold.value)
+                scaleX = k; scaleY = k; translationX = shake.value * density; alpha = breathe
+            }
             .clip(RoundedCornerShape(22.dp))
-            .background(base),
+            .background(androidx.compose.ui.graphics.lerp(base, c.danger, hold.value))
+            .semantics {
+                onClick("Open ${s.name}") { onEditNow(); true }
+                customActions = listOf(
+                    androidx.compose.ui.semantics.CustomAccessibilityAction("Delete ${s.name}") { confirming = true; true },
+                )
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    var fired = false
+                    val timer = scope.launch {
+                        // With animations off there is no fill, but the hold still takes the same time.
+                        if (reduced) { kotlinx.coroutines.delay(450); hold.snapTo(1f) }
+                        else hold.animateTo(1f, androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.LinearEasing))
+                        fired = true
+                        view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                        confirming = true
+                    }
+                    val up = waitForUpOrCancellation()
+                    pressed = false
+                    if (!fired) {
+                        timer.cancel()
+                        fadeBack()
+                        if (up != null) { up.consume(); view.tick(); onEditNow() }
+                    }
+                }
+            },
     ) {
         AnimatedContent(
-            targetState = when { running -> "timer"; done -> "check"; else -> s.glyph },
+            targetState = when { running -> "timer"; done -> "check"; hold.value > 0.01f -> "trash"; else -> s.glyph },
             transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) },
             modifier = Modifier.padding(14.dp),
             label = "tileGlyph",
         ) { g -> Glyph(g, Color.White, size = 26.dp) }
-        HoldToDelete(s.name, hold, onTap = onEdit, onDelete = onDelete, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
         Text(
             s.name,
             style = Theme.t.label.copy(fontSize = 16.sp, lineHeight = 20.sp),
@@ -277,6 +328,16 @@ private fun ShortcutTile(s: Shortcut, running: Boolean, done: Boolean, failed: B
             modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
         )
     }
+
+    if (confirming) ConfirmActionDialog(
+        title = "Delete \"${s.name}\"?",
+        body = if (autoCount == 0) "Removes it from this phone. You can undo for a few seconds."
+        else "Removes it and its $autoCount automation${if (autoCount == 1) "" else "s"}. You can undo for a few seconds.",
+        confirmLabel = "Delete",
+        confirmColor = c.danger,
+        onDismiss = { confirming = false; fadeBack() },
+        onConfirm = { confirming = false; view.confirm(); onDeleteNow() },
+    )
 }
 
 @Composable
@@ -426,6 +487,8 @@ private fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier
         val pill = remember { androidx.compose.animation.core.Animatable(seg * selected) }
         var lifted by remember { mutableStateOf(false) }
         var pressed by remember { mutableStateOf(false) }
+        // Glass also flashes on a plain tap, then fades out.
+        val pressGlass = remember { androidx.compose.animation.core.Animatable(0f) }
         var hover by remember { mutableStateOf(selected) }
         LaunchedEffect(selected, seg) { if (!lifted) pill.animateTo(seg * selected, Motion.settle()) }
         val lift by androidx.compose.animation.core.animateFloatAsState(
@@ -442,6 +505,7 @@ private fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier
                         val down = awaitFirstDown()
                         down.consume()
                         pressed = true
+                        scope.launch { pressGlass.animateTo(1f, tween(80)) }
                         fun at(x: Float) = (x / seg).toInt().coerceIn(0, last)
                         fun follow(x: Float) {
                             val to = (x - seg / 2).coerceIn(0f, seg * last)
@@ -470,6 +534,7 @@ private fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier
                         }
                         hold.cancel()
                         pressed = false
+                        scope.launch { pressGlass.animateTo(0f, tween(350, easing = Motion.easeOut)) }
                         val pick = if (lifted) hover else at(x)
                         lifted = false
                         if (!cancelled) {
@@ -485,12 +550,34 @@ private fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier
                         translationX = pill.value
                         val k = 1f + 0.12f * lift
                         scaleX = k; scaleY = k
+                        // Full glass: the solid pill hands over to the glass pill while it is held.
+                        alpha = if (Appearance.glass) 1f - lift else 1f
                     }
                     .width(segDp).height(segH)
                     .shadow((10 * lift).dp, RoundedCornerShape(segH / 2), clip = false, ambientColor = c.shadow, spotColor = c.shadow)
                     .clip(RoundedCornerShape(segH / 2))
                     .background(if (lift > 0f) androidx.compose.ui.graphics.lerp(c.fill, c.raised, lift) else c.fill),
             )
+            GlassStage(chrome = {
+                if (Appearance.glass) Box(
+                    Modifier
+                        .graphicsLayer {
+                            translationX = pill.value
+                            val k = 1f + 0.12f * lift
+                            scaleX = k; scaleY = k
+                            alpha = maxOf(lift, pressGlass.value)
+                        }
+                        .width(segDp).height(segH)
+                        .glass(com.kyant.shapes.RoundedRectangle(segH / 2), pressed = lifted || pressed, blurAmount = 1.dp)
+                        // Light veil so the pill reads as glass; kept thin so the labels underneath stay readable.
+                        .clip(RoundedCornerShape(segH / 2))
+                        .background(if (c.dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // The label under the finger stays sharp on the glass; the others refract behind it.
+                    Text(labels[hover], style = labelStyle, color = c.ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                }
+            }) {
             Row {
                 labels.forEachIndexed { i, l ->
                     Box(
@@ -509,67 +596,7 @@ private fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun HoldToDelete(
-    name: String,
-    hold: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
-    onTap: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = Theme.c
-    val view = androidx.compose.ui.platform.LocalView.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val reduced = Theme.reduced
-    var pressed by remember { mutableStateOf(false) }
-    val press by androidx.compose.animation.core.animateFloatAsState(if (pressed && !reduced) 0.9f else 1f, Motion.settle(), label = "dotPress")
-    Box(
-        modifier
-            .size(40.dp)
-            .graphicsLayer { scaleX = press; scaleY = press }
-            .semantics(mergeDescendants = true) {
-                contentDescription = "More for $name"
-                onClick("Edit $name") { onTap(); true }
-                customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Delete $name") { onDelete(); true })
             }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown().consume()
-                    pressed = true
-                    var deleted = false
-                    val run = scope.launch {
-                        kotlinx.coroutines.delay(180)
-                        view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                        hold.animateTo(1f, androidx.compose.animation.core.tween(((1f - hold.value) * 700).toInt(), easing = androidx.compose.animation.core.LinearEasing))
-                        deleted = true
-                        view.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM else android.view.HapticFeedbackConstants.LONG_PRESS)
-                        onDelete()
-                        hold.snapTo(0f)
-                    }
-                    val up = waitForUpOrCancellation()
-                    pressed = false
-                    if (!deleted) {
-                        val wasTap = hold.value == 0f && run.isActive
-                        run.cancel()
-                        if (wasTap && up != null) { up.consume(); onTap() }
-                        scope.launch { hold.animateTo(0f, androidx.compose.animation.core.tween(180, easing = Motion.easeOut)) }
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(28.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)).drawBehind {
-                val h = size.height * hold.value
-                drawRect(c.danger, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h))
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            Glyph(if (hold.value > 0.01f) "trash" else "more", Color.White, size = if (hold.value > 0.01f) 15.dp else 18.dp)
         }
     }
 }
