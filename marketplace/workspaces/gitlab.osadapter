@@ -11,7 +11,7 @@
   "authKind": "private_token",
   "authHeader": "PRIVATE-TOKEN",
   "authPrefix": "",
-  "tokenHint": "A personal access token with read_api",
+  "tokenHint": "A personal access token with api scope",
   "tabs": [
     {
       "id": "overview",
@@ -87,8 +87,21 @@
           "badgeTints": {
             "mergeable": "Green",
             "conflict": "Red",
-            "ci_still_running": "Blue"
+            "ci_still_running": "Blue",
+            "not_open": "Gray",
+            "draft_status": "Orange",
+            "discussions_not_resolved": "Orange"
           },
+          "rowActions": [
+            {
+              "label": "Approve MR",
+              "glyph": "check",
+              "tint": "Green",
+              "swipe": "right",
+              "method": "POST",
+              "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/approve"
+            }
+          ],
           "detail": {
             "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}",
             "commentsEndpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/notes?sort=asc&per_page=30",
@@ -102,8 +115,67 @@
                 "path": "references.full"
               },
               {
-                "label": "Branch",
+                "label": "Author",
+                "path": "author.name"
+              },
+              {
+                "label": "Source Branch",
                 "path": "source_branch"
+              },
+              {
+                "label": "Target Branch",
+                "path": "target_branch"
+              },
+              {
+                "label": "Merge Status",
+                "path": "detailed_merge_status"
+              }
+            ],
+            "actions": [
+              {
+                "id": "approve_mr",
+                "title": "Approve MR",
+                "method": "POST",
+                "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/approve",
+                "tint": "Green",
+                "glyph": "check"
+              },
+              {
+                "id": "merge_mr",
+                "title": "Merge MR",
+                "method": "PUT",
+                "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/merge",
+                "tint": "Blue",
+                "glyph": "branch",
+                "confirmMessage": "Merge this MR into {{target_branch}}?",
+                "showIf": [
+                  "user.can_merge"
+                ]
+              },
+              {
+                "id": "comment_mr",
+                "title": "Comment",
+                "method": "POST",
+                "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/notes",
+                "bodyTemplate": "{\"body\":\"{{comment}}\"}",
+                "params": [
+                  {
+                    "key": "comment",
+                    "label": "Comment"
+                  }
+                ],
+                "tint": "Blue",
+                "glyph": "quote"
+              },
+              {
+                "id": "close_mr",
+                "title": "Close MR",
+                "method": "PUT",
+                "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}",
+                "bodyTemplate": "{\"state_event\":\"close\"}",
+                "tint": "Red",
+                "glyph": "x",
+                "confirmMessage": "Close “{{title}}” without merging?"
               }
             ]
           }
@@ -125,8 +197,26 @@
           "itemsPath": "",
           "titlePath": "title",
           "subtitlePath": "author.name",
-          "badgePath": "references.full",
+          "badgePath": "detailed_merge_status",
           "metaPath": "source_branch",
+          "badgeTints": {
+            "mergeable": "Green",
+            "conflict": "Red",
+            "ci_still_running": "Blue",
+            "not_open": "Gray",
+            "draft_status": "Orange",
+            "discussions_not_resolved": "Orange"
+          },
+          "rowActions": [
+            {
+              "label": "Approve MR",
+              "glyph": "check",
+              "tint": "Green",
+              "swipe": "right",
+              "method": "POST",
+              "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/approve"
+            }
+          ],
           "detail": {
             "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}",
             "commentsEndpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/notes?sort=asc&per_page=30",
@@ -136,12 +226,71 @@
             "urlPath": "web_url",
             "fields": [
               {
+                "label": "Reference",
+                "path": "references.full"
+              },
+              {
                 "label": "Author",
                 "path": "author.name"
               },
               {
-                "label": "Branch",
+                "label": "Source Branch",
                 "path": "source_branch"
+              },
+              {
+                "label": "Target Branch",
+                "path": "target_branch"
+              },
+              {
+                "label": "Merge Status",
+                "path": "detailed_merge_status"
+              }
+            ],
+            "actions": [
+              {
+                "id": "approve_mr",
+                "title": "Approve MR",
+                "method": "POST",
+                "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/approve",
+                "tint": "Green",
+                "glyph": "check"
+              },
+              {
+                "id": "merge_mr",
+                "title": "Merge MR",
+                "method": "PUT",
+                "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/merge",
+                "tint": "Blue",
+                "glyph": "branch",
+                "confirmMessage": "Merge this MR into {{target_branch}}?",
+                "showIf": [
+                  "user.can_merge"
+                ]
+              },
+              {
+                "id": "comment_mr",
+                "title": "Comment",
+                "method": "POST",
+                "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}/notes",
+                "bodyTemplate": "{\"body\":\"{{comment}}\"}",
+                "params": [
+                  {
+                    "key": "comment",
+                    "label": "Comment"
+                  }
+                ],
+                "tint": "Blue",
+                "glyph": "quote"
+              },
+              {
+                "id": "close_mr",
+                "title": "Close MR",
+                "method": "PUT",
+                "endpoint": "/projects/{{project_id}}/merge_requests/{{iid}}",
+                "bodyTemplate": "{\"state_event\":\"close\"}",
+                "tint": "Red",
+                "glyph": "x",
+                "confirmMessage": "Close “{{title}}” without merging?"
               }
             ]
           }
@@ -177,6 +326,33 @@
               {
                 "label": "Updated",
                 "path": "updated_at"
+              }
+            ],
+            "actions": [
+              {
+                "id": "comment_issue",
+                "title": "Comment",
+                "method": "POST",
+                "endpoint": "/projects/{{project_id}}/issues/{{iid}}/notes",
+                "bodyTemplate": "{\"body\":\"{{comment}}\"}",
+                "params": [
+                  {
+                    "key": "comment",
+                    "label": "Comment"
+                  }
+                ],
+                "tint": "Blue",
+                "glyph": "quote"
+              },
+              {
+                "id": "close_issue",
+                "title": "Close Issue",
+                "method": "PUT",
+                "endpoint": "/projects/{{project_id}}/issues/{{iid}}",
+                "bodyTemplate": "{\"state_event\":\"close\"}",
+                "tint": "Red",
+                "glyph": "x",
+                "confirmMessage": "Close “{{title}}”?"
               }
             ]
           }

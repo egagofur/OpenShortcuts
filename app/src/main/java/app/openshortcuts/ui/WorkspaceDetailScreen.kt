@@ -106,6 +106,7 @@ fun WorkspaceDetailScreen(
     val hasChanges = !detail?.changesEndpoint.isNullOrBlank()
 
     LaunchedEffect(refreshTick) {
+        var currentRaw = initialRaw
         val ep = detail?.endpoint
         if (!ep.isNullOrBlank()) {
             loading = true
@@ -116,28 +117,33 @@ fun WorkspaceDetailScreen(
                 .onSuccess { d ->
                     val merged = JSONObject(initialRaw.toString()).also { m -> d.keys().forEach { k -> m.put(k, d.opt(k)) } }
                     // Extra reads, like the repository with your permissions, so actions can show only when allowed.
-                    detail.merge.forEach { (key, ep) -> AdapterEngine.fetchDetail(adapter, ep, merged).onSuccess { merged.put(key, it) } }
+                    detail.merge.forEach { (key, mergeEp) ->
+                        resolveDetailSubEndpoint(mergeEp, merged)?.let { resolved ->
+                            AdapterEngine.fetchDetail(adapter, resolved, merged).onSuccess { merged.put(key, it) }
+                        }
+                    }
                     raw = merged
+                    currentRaw = merged
                 }
                 .onFailure { detailError = it.message ?: "Failed to load details" }
             loading = false
         }
-        val cep = detail?.commentsEndpoint
+        val cep = detail?.commentsEndpoint?.let { resolveDetailSubEndpoint(it, currentRaw) }
         if (!cep.isNullOrBlank()) {
             loadingComments = true
-            AdapterEngine.fetchComments(adapter, cep, initialRaw).onSuccess { comments = it }
+            AdapterEngine.fetchComments(adapter, cep, currentRaw).onSuccess { comments = it }
             loadingComments = false
         }
-        val comEp = detail?.commitsEndpoint
+        val comEp = detail?.commitsEndpoint?.let { resolveDetailSubEndpoint(it, currentRaw) }
         if (!comEp.isNullOrBlank()) {
             loadingCommits = true
-            AdapterEngine.fetchArray(adapter, comEp, initialRaw).onSuccess { commits = it }
+            AdapterEngine.fetchArray(adapter, comEp, currentRaw).onSuccess { commits = it }
             loadingCommits = false
         }
-        val chgEp = detail?.changesEndpoint
+        val chgEp = detail?.changesEndpoint?.let { resolveDetailSubEndpoint(it, currentRaw) }
         if (!chgEp.isNullOrBlank()) {
             loadingChanges = true
-            AdapterEngine.fetchArray(adapter, chgEp, initialRaw, "changes").onSuccess { changes = it }
+            AdapterEngine.fetchArray(adapter, chgEp, currentRaw).onSuccess { changes = it }
             loadingChanges = false
         }
     }
@@ -391,7 +397,7 @@ fun WorkspaceDetailScreen(
                 } else if (commits.isEmpty()) {
                     item { EmptyWidgetCard("No commits found.") }
                 } else {
-                    itemsIndexed(commits, key = { i, cm -> cm.optString("id", "$i") }) { _, cm ->
+                    itemsIndexed(commits, key = { i, cm -> cm.safeString("id").ifBlank { cm.safeString("sha") }.ifBlank { "$i" } }) { _, cm ->
                         CommitCard(cm)
                     }
                 }
@@ -401,7 +407,7 @@ fun WorkspaceDetailScreen(
                 } else if (changes.isEmpty()) {
                     item { EmptyWidgetCard("No file changes found.") }
                 } else {
-                    itemsIndexed(changes, key = { i, ch -> ch.optString("new_path", "$i") }) { _, ch ->
+                    itemsIndexed(changes, key = { i, ch -> ch.safeString("new_path").ifBlank { ch.safeString("filename") }.ifBlank { "$i" } }) { _, ch ->
                         DiffFileCard(ch)
                     }
                 }
@@ -609,16 +615,85 @@ private fun ExpandableCommentCard(author: String, time: String, body: String, ra
     }
 }
 
+internal data class CommitSummary(
+    val sha: String,
+    val title: String,
+    val message: String,
+    val author: String,
+    val date: String,
+)
+
+internal data class DiffFileSummary(
+    val path: String,
+    val diff: String,
+    val statusLabel: String,
+)
+
+private val builtInDetailPlaceholders = setOf("today", "month", "now_utc", "since_7d", "since_120d")
+private val detailPlaceholderRegex = Regex("""\{\{([^}]+)\}\}""")
+
+private fun JSONObject.safeString(key: String): String =
+    if (!has(key) || isNull(key)) "" else optString(key, "")
+
+internal fun resolveDetailSubEndpoint(template: String, item: JSONObject): String? {
+    if (template.isBlank()) return null
+    for (match in detailPlaceholderRegex.findAll(template)) {
+        val key = match.groupValues[1].trim()
+        if (key in builtInDetailPlaceholders || key.startsWith("input.")) continue
+        if (AdapterEngine.extractString(item, key).isBlank()) return null
+    }
+    return AdapterEngine.interpolateUrl(template, item, emptyMap()).takeIf { it.isNotBlank() }
+}
+
+internal fun parseCommitSummary(cm: JSONObject): CommitSummary {
+    val commitObj = cm.optJSONObject("commit")
+    val commitAuthorObj = commitObj?.optJSONObject("author")
+    val topAuthorObj = cm.optJSONObject("author")
+    val sha = cm.safeString("short_id")
+        .ifBlank { cm.safeString("sha").take(8) }
+        .ifBlank { cm.safeString("id").take(8) }
+    val msg = cm.safeString("message")
+        .ifBlank { commitObj?.safeString("message").orEmpty() }
+        .trim()
+    val title = cm.safeString("title")
+        .ifBlank { msg.lineSequence().firstOrNull()?.trim().orEmpty() }
+        .ifBlank { "Commit" }
+    val author = cm.safeString("author_name")
+        .ifBlank { commitAuthorObj?.safeString("name").orEmpty() }
+        .ifBlank { topAuthorObj?.safeString("login").orEmpty() }
+    val date = cm.safeString("authored_date")
+        .ifBlank { cm.safeString("created_at") }
+        .ifBlank { commitAuthorObj?.safeString("date").orEmpty() }
+    return CommitSummary(sha = sha, title = title, message = msg, author = author, date = date)
+}
+
+internal fun parseDiffFileSummary(ch: JSONObject): DiffFileSummary {
+    val path = ch.safeString("new_path")
+        .ifBlank { ch.safeString("old_path") }
+        .ifBlank { ch.safeString("filename") }
+        .ifBlank { "file" }
+    val diff = ch.safeString("diff").ifBlank { ch.safeString("patch") }
+    val ghStatus = ch.safeString("status").lowercase()
+    val statusLabel = when {
+        ch.optBoolean("new_file", false) || ghStatus == "added" -> "NEW"
+        ch.optBoolean("deleted_file", false) || ghStatus == "removed" -> "DEL"
+        ch.optBoolean("renamed_file", false) || ghStatus == "renamed" -> "REN"
+        else -> "MOD"
+    }
+    return DiffFileSummary(path = path, diff = diff, statusLabel = statusLabel)
+}
+
 @Composable
 private fun CommitCard(cm: JSONObject) {
     val c = Theme.c
     val view = LocalView.current
     var expanded by remember { mutableStateOf(false) }
-    val sha = cm.optString("short_id", cm.optString("id").take(8))
-    val title = cm.optString("title", "Commit")
-    val msg = cm.optString("message", "").trim()
-    val author = cm.optString("author_name", "")
-    val date = AdapterEngine.formatIfTimestamp(cm.optString("authored_date", cm.optString("created_at", "")))
+    val summary = remember(cm) { parseCommitSummary(cm) }
+    val sha = summary.sha
+    val title = summary.title
+    val msg = summary.message
+    val author = summary.author
+    val date = AdapterEngine.formatIfTimestamp(summary.date)
 
     Card(Modifier.fillMaxWidth().pressable(label = title) { view.tick(); expanded = !expanded }) {
         Column(Modifier.padding(16.dp)) {
@@ -652,25 +727,18 @@ private fun DiffFileCard(ch: JSONObject) {
     val c = Theme.c
     val view = LocalView.current
     var expanded by remember { mutableStateOf(true) }
-    val path = ch.optString("new_path", ch.optString("old_path", "file"))
-    val diff = ch.optString("diff", "")
-    val isNew = ch.optBoolean("new_file", false)
-    val isDel = ch.optBoolean("deleted_file", false)
-    val isRen = ch.optBoolean("renamed_file", false)
+    val summary = remember(ch) { parseDiffFileSummary(ch) }
+    val path = summary.path
+    val diff = summary.diff
+    val statusLabel = summary.statusLabel
 
     val lines = remember(diff) { if (diff.isBlank()) emptyList() else diff.split("\n") }
     val added = remember(lines) { lines.count { it.startsWith("+") && !it.startsWith("+++") } }
     val removed = remember(lines) { lines.count { it.startsWith("-") && !it.startsWith("---") } }
 
-    val statusLabel = when {
-        isNew -> "NEW"
-        isDel -> "DEL"
-        isRen -> "REN"
-        else -> "MOD"
-    }
-    val statusColor = when {
-        isNew -> c.positive
-        isDel -> c.danger
+    val statusColor = when (statusLabel) {
+        "NEW" -> c.positive
+        "DEL" -> c.danger
         else -> c.accent
     }
 

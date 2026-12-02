@@ -1031,6 +1031,9 @@ private fun TabDashboardPage(
     }
 }
 
+internal fun formatConfirmMessage(confirmMessage: String?, item: JSONObject?): String? =
+    confirmMessage?.let { msg -> if (item != null && "{{" in msg) AdapterEngine.template(item, msg) else msg }
+
 @Composable
 internal fun AdapterActionDialog(
     adapter: WorkspaceAdapter,
@@ -1073,7 +1076,7 @@ internal fun AdapterActionDialog(
     var pickingOptionFor by remember { mutableStateOf<app.openshortcuts.model.AdapterParam?>(null) }
 
     DuoDialog(onDismiss = onDismiss) {
-        DialogTitle(action.title, action.confirmMessage)
+        DialogTitle(action.title, formatConfirmMessage(action.confirmMessage, item))
         action.params.forEach { p ->
             val isTime = p.kind == "time" || p.kind == "utc_iso" || p.key.equals("endDate", ignoreCase = true)
             val isOption = !p.optionsEndpoint.isNullOrBlank()
@@ -1115,6 +1118,14 @@ internal fun AdapterActionDialog(
                 ) {
                     Text("Local time", style = Theme.t.body, color = c.ink2)
                     TokenPill(display) { pickingTimeFor = p }
+                }
+            } else if (p.choices.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    p.choices.forEach { choice ->
+                        ChoiceRow(choice, values[p.key] == choice) {
+                            values = values + (p.key to choice)
+                        }
+                    }
                 }
             } else {
                 Box(
