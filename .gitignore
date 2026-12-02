@@ -26,3 +26,4 @@ local-adapters/
 # Not part of the app: marketing assets and local tool settings
 marketing/
 .claude/
+.ai-engineering-loop/

@@ -83,6 +83,10 @@
           "detail": {
             "bodyPath": "body",
             "urlPath": "html_url",
+            "commentsEndpoint": "{{comments_url}}",
+            "commentAuthorPath": "user.login",
+            "commitsEndpoint": "{{pull_request.url}}/commits",
+            "changesEndpoint": "{{pull_request.url}}/files",
             "fields": [
               {
                 "label": "State",
@@ -135,12 +139,24 @@
                 "title": "Merge",
                 "method": "PUT",
                 "endpoint": "{{pull_request.url}}/merge",
+                "bodyTemplate": "{\"merge_method\":\"{{merge_method}}\"}",
+                "params": [
+                  {
+                    "key": "merge_method",
+                    "label": "Merge method",
+                    "default": "merge",
+                    "choices": [
+                      "merge",
+                      "squash",
+                      "rebase"
+                    ]
+                  }
+                ],
                 "tint": "Indigo",
                 "glyph": "branch",
                 "confirmMessage": "Merge “{{title}}” into {{base.ref}}?",
                 "showIf": [
-                  "repo.permissions.push",
-                  "mergeable"
+                  "repo.permissions.push"
                 ]
               },
               {
@@ -181,6 +197,10 @@
           "detail": {
             "bodyPath": "body",
             "urlPath": "html_url",
+            "commentsEndpoint": "{{comments_url}}",
+            "commentAuthorPath": "user.login",
+            "commitsEndpoint": "{{pull_request.url}}/commits",
+            "changesEndpoint": "{{pull_request.url}}/files",
             "fields": [
               {
                 "label": "State",
@@ -257,12 +277,24 @@
                 "title": "Merge",
                 "method": "PUT",
                 "endpoint": "{{pull_request.url}}/merge",
+                "bodyTemplate": "{\"merge_method\":\"{{merge_method}}\"}",
+                "params": [
+                  {
+                    "key": "merge_method",
+                    "label": "Merge method",
+                    "default": "merge",
+                    "choices": [
+                      "merge",
+                      "squash",
+                      "rebase"
+                    ]
+                  }
+                ],
                 "tint": "Indigo",
                 "glyph": "branch",
                 "confirmMessage": "Merge “{{title}}” into {{base.ref}}?",
                 "showIf": [
-                  "repo.permissions.push",
-                  "mergeable"
+                  "repo.permissions.push"
                 ]
               },
               {
@@ -303,6 +335,8 @@
           "detail": {
             "bodyPath": "body",
             "urlPath": "html_url",
+            "commentsEndpoint": "{{comments_url}}",
+            "commentAuthorPath": "user.login",
             "fields": [
               {
                 "label": "Repository",
@@ -311,6 +345,33 @@
               {
                 "label": "Updated",
                 "path": "updated_at"
+              }
+            ],
+            "actions": [
+              {
+                "id": "comment_issue",
+                "title": "Comment",
+                "method": "POST",
+                "endpoint": "{{comments_url}}",
+                "bodyTemplate": "{\"body\":\"{{comment}}\"}",
+                "params": [
+                  {
+                    "key": "comment",
+                    "label": "Comment"
+                  }
+                ],
+                "tint": "Blue",
+                "glyph": "quote"
+              },
+              {
+                "id": "close_issue",
+                "title": "Close issue",
+                "method": "PATCH",
+                "endpoint": "{{url}}",
+                "bodyTemplate": "{\"state\":\"closed\"}",
+                "tint": "Red",
+                "glyph": "x",
+                "confirmMessage": "Close “{{title}}”? You can reopen it on GitHub."
               }
             ]
           }
