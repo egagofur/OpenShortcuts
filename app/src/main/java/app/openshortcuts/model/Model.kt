@@ -53,11 +53,11 @@ enum class ActionType(
     SEND_WHATSAPP(
         "Send WhatsApp Message", "Send WhatsApp to {number} {mode}", Category.Messages, Tint.Green, "send",
         listOf(
-            ParamSpec("number", ParamKind.PHONE, "", placeholder = "Contact"),
+            ParamSpec("number", ParamKind.PHONE, "", placeholder = "Contact or group"),
             ParamSpec("mode", ParamKind.CHOICE, "and let me tap Send", listOf("and let me tap Send", "automatically")),
             ParamSpec("body", ParamKind.TEXT, "", placeholder = "Message"),
         ),
-        summary = "Opens the chat with your message typed in. \"Automatically\" also presses Send (needs Accessibility, phone unlocked).",
+        summary = "Opens the chat or group with your message typed in. \"Automatically\" also presses Send (needs Accessibility, phone unlocked).",
     ),
     CALL(
         "Call", "Call {number}", Category.Calls, Tint.Green, "phone",

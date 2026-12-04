@@ -55,6 +55,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.openshortcuts.engine.Contacts
+import app.openshortcuts.engine.Events
+import app.openshortcuts.engine.Runner
+import app.openshortcuts.engine.SendService
 import app.openshortcuts.model.Tint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -145,14 +148,17 @@ fun ContactPicker(
         value = withContext(Dispatchers.IO) { Contacts.load(ctx) }
     }
     var q by remember { mutableStateOf(current.takeIf { it.startsWith("{") }.orEmpty()) }
-    var onlyWa by remember { mutableStateOf(whatsapp) }
+    // 0 = all contacts, 1 = on WhatsApp, 2 = WhatsApp groups
+    var tab by remember { mutableIntStateOf(if (current.startsWith(Runner.GROUP_PREFIX)) 2 else if (whatsapp) 1 else 0) }
+    val onlyWa = tab == 1
+    val groupsTab = whatsapp && tab == 2
     var open by remember { mutableStateOf<Long?>(null) }
 
-    Field(q, { q = it }, if (email) "Search or type an address" else "Search or type a number", autofocus = false)
+    Field(q, { q = it }, if (groupsTab) "Search or type a group name" else if (email) "Search or type an address" else "Search or type a number", autofocus = false)
     Spacer(Modifier.height(8.dp))
     VariableChips(variables) { q += it }
 
-    if (!allowed) {
+    if (!allowed && !groupsTab) {
         Spacer(Modifier.height(12.dp))
         Row(
             Modifier.fillMaxWidth().surfaceFill(c.bg, 16.dp).padding(14.dp),
@@ -168,9 +174,16 @@ fun ContactPicker(
                 contentAlignment = Alignment.Center,
             ) { Text("Allow", style = Theme.t.label, color = c.accent) }
         }
-    } else if (!email) {
+    }
+    if (whatsapp || (allowed && !email)) {
         Spacer(Modifier.height(10.dp))
-        Segmented(listOf("All Contacts", "On WhatsApp"), if (onlyWa) 1 else 0) { onlyWa = it == 1 }
+        Segmented(
+            if (whatsapp) listOf("All", "On WhatsApp", "Groups") else listOf("All Contacts", "On WhatsApp"), tab,
+        ) { tab = it }
+    }
+    if (groupsTab) {
+        WaGroupList(q.trim(), current.removePrefix(Runner.GROUP_PREFIX)) { value, name -> onPick(Runner.GROUP_PREFIX + value, name) }
+        return
     }
 
     val typed = q.trim()
@@ -245,6 +258,48 @@ fun ContactPicker(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WaGroupList(query: String, current: String, onPick: (value: String, name: String) -> Unit) {
+    val c = Theme.c
+    val ctx = LocalContext.current
+    val groups = remember { Events.scanGroups(ctx); Events.recentGroups(ctx).filter { it.jid.isNotBlank() } }
+    val listening = remember { app.openshortcuts.engine.CallWatcher.isEnabled(ctx) }
+    val shown = groups.filter { query.isEmpty() || it.name.contains(query, true) }
+    Spacer(Modifier.height(10.dp))
+    val exact = shown.any { SendService.normalize(it.name) == SendService.normalize(query) }
+    LazyColumn(Modifier.heightIn(max = if (isShort) 190.dp else 360.dp)) {
+        // Any group, found by name in WhatsApp when the shortcut runs.
+        if (query.isNotEmpty() && !query.startsWith("{") && !exact) item(key = "typed") {
+            PickRow(
+                title = "Use “$query”", sub = "Found by name in WhatsApp. Type it exactly.",
+                avatar = {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(c.accentWash), contentAlignment = Alignment.Center) {
+                        Glyph("people", c.accent, size = 20.dp)
+                    }
+                },
+            ) { onPick(query, query) }
+        }
+        if (shown.isEmpty() && query.isEmpty()) item(key = "none") {
+            Text(
+                if (!listening) "Type a group's name above. Groups that message you also show up here once notification access is on."
+                else "Type a group's name above. Groups that message you also show up here.",
+                style = Theme.t.small, color = c.ink2, modifier = Modifier.padding(12.dp),
+            )
+        }
+        items(shown, key = { it.jid }) { g ->
+            PickRow(
+                title = g.name, sub = "WhatsApp group",
+                avatar = {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(Tint.Green.color()), contentAlignment = Alignment.Center) {
+                        Glyph("people", Color.White, size = 20.dp)
+                    }
+                },
+                trailing = { if (g.jid == current || g.name == current) Glyph("check", c.accent, size = 18.dp) },
+            ) { onPick(g.jid, g.name) }
         }
     }
 }

@@ -590,7 +590,7 @@ private fun keywords(t: ActionType): List<String> = when (t) {
     ActionType.DATE, ActionType.ADJUST_DATE, ActionType.FORMAT_DATE, ActionType.TIME_BETWEEN -> listOf("tanggal", "waktu", "jam", "hari", "date")
     ActionType.COMMENT -> listOf("catatan", "komentar", "note")
     ActionType.REPLY_WHATSAPP -> listOf("balas", "reply", "whatsapp", "wa", "pesan", "auto")
-    ActionType.SEND_WHATSAPP -> listOf("kirim", "send", "whatsapp", "wa", "pesan", "chat")
+    ActionType.SEND_WHATSAPP -> listOf("kirim", "send", "whatsapp", "wa", "pesan", "chat", "grup", "group")
     ActionType.LOCK -> listOf("kunci", "layar", "lock", "screen off", "matikan")
     ActionType.SPEAK -> listOf("bicara", "ucapkan", "baca", "suara", "tts", "say")
     ActionType.REPEAT -> listOf("ulang", "loop", "berulang")

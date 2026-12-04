@@ -142,6 +142,12 @@ fun PrimerSheet() {
         if (!celebrating && p.granted(ctx)) {
             celebrating = true
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        }
+    }
+    // Its own effect: coming back from Settings bumps `check`, which would cancel this pause and leave
+    // the sheet stuck on "You're set".
+    LaunchedEffect(p, celebrating) {
+        if (celebrating) {
             delay(1100)
             next()
         }

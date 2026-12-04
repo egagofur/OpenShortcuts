@@ -94,7 +94,8 @@ enum class Perm(val title: String, val why: String, val runtime: String? = null,
 
     companion object {
         fun forAction(a: app.openshortcuts.model.Action): List<Perm> = when (a.type) {
-            ActionType.SEND_WHATSAPP -> if (a.p("mode") == "automatically") listOf(AutoSend) else emptyList()
+            ActionType.SEND_WHATSAPP -> if (a.p("mode") == "automatically" ||
+                (a.p("number").startsWith(Runner.GROUP_PREFIX) && !a.p("number").endsWith("@g.us"))) listOf(AutoSend) else emptyList()
             ActionType.SEND_SMS -> if (a.p("mode") == "automatically") listOf(Sms) else emptyList()
             else -> forAction(a.type)
         }
