@@ -29,6 +29,8 @@ import kotlinx.coroutines.ensureActive
 import java.util.Calendar
 
 object Runner {
+    /** SEND_WHATSAPP numbers starting with this are a WhatsApp group: "group:<conversation id>". */
+    const val GROUP_PREFIX = "group:"
 
     data class Result(
         val shortcut: String,
@@ -493,10 +495,24 @@ object Runner {
     private suspend fun sendWhatsApp(st: State, number: String, text: String, auto: Boolean, name: String = "", afterUnlock: Boolean = false) {
         val ctx = st.ctx
         if (text.isBlank()) fail("Type the message to send.")
+        val isGroup = number.startsWith(GROUP_PREFIX)
+        // A group is "group:<conversation id>" (seen in a notification) or "group:<name>" (typed).
+        val group = number.removePrefix(GROUP_PREFIX).trim()
+        if (isGroup && group.isEmpty()) fail("Pick the WhatsApp group to send to.")
+        val groupJid = when {
+            !isGroup -> null
+            group.endsWith("@g.us") -> group
+            else -> Events.recentGroups(ctx).firstOrNull {
+                it.jid.isNotBlank() && SendService.normalize(it.name) == SendService.normalize(group)
+            }?.jid
+        }
+        // No conversation id: find the group by name on WhatsApp's "Send to…" screen.
+        val byName = isGroup && groupJid == null
         if (PendingSends.locked(ctx) && !afterUnlock) {
-            if (name.isNotBlank() && CallWatcher.ensureConnected(ctx, 3_000) &&
-                CallWatcher.replyWhatsApp(ctx, name, text) == CallWatcher.Companion.ReplyResult.Sent
-            ) { st.log += "Sent to $name from the lock screen"; return }
+            val chatName = name.ifBlank { if (byName) group else "" }
+            if (chatName.isNotBlank() && CallWatcher.ensureConnected(ctx, 3_000) &&
+                CallWatcher.replyWhatsApp(ctx, chatName, text) == CallWatcher.Companion.ReplyResult.Sent
+            ) { st.log += "Sent to $chatName from the lock screen"; return }
             if (!afterUnlock && auto && SendService.isEnabled(ctx) && Unlocker.canOpenWithoutPin(ctx) && Unlocker.open(ctx)) {
                 kotlinx.coroutines.delay(400)
                 val sent = runCatching { sendWhatsApp(st.copyForeground(), number, text, auto = true, name = "", afterUnlock = true) }
@@ -505,7 +521,7 @@ object Runner {
                 st.log += "Sent while you were away (Smart Lock kept the phone open), then locked it again"
                 return
             }
-            internationalDigits(ctx, number)
+            if (!isGroup) internationalDigits(ctx, number)
             PendingSends.add(ctx, PendingSends.Item(number, name, text, auto))
             Notifs.waiting(ctx, name.ifBlank { number }, PendingSends.count(ctx))
             st.log += "Waiting to send to ${name.ifBlank { number }} when you unlock"
@@ -514,10 +530,14 @@ object Runner {
         val pkg = CallWatcher.WHATSAPP.firstOrNull { p ->
             runCatching { ctx.packageManager.getPackageInfo(p, 0) }.isSuccess
         } ?: fail("WhatsApp isn't installed.")
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=${internationalDigits(ctx, number)}&text=${Uri.encode(text)}"))
+        // WhatsApp has no link for groups; its Direct Share target opens the group chat from the
+        // conversation id (the same one its message notifications carry) with the text typed in.
+        val intent = (if (isGroup) Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            .apply { if (groupJid != null) putExtra(Intent.EXTRA_SHORTCUT_ID, groupJid) }
+        else Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send?phone=${internationalDigits(ctx, number)}&text=${Uri.encode(text)}")))
             .setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (auto && !SendService.isEnabled(ctx)) fail("Allow automatic WhatsApp sending: turn on “OpenShortcuts WhatsApp auto-send” under Accessibility.")
-        if (auto && SendService.instance == null) {
+        if ((auto || byName) && SendService.isEnabled(ctx) && SendService.instance == null) {
             // Android may still be connecting it (the app just started); give it a moment.
             repeat(20) { if (SendService.instance == null) kotlinx.coroutines.delay(100) }
             if (SendService.instance == null) fail("Automatic sending stopped after an update. In Accessibility, turn “OpenShortcuts WhatsApp auto-send” off and on again.")
@@ -529,13 +549,44 @@ object Runner {
             st.log += "Message ready in a notification"
             return
         }
-        val job = if (auto) SendService.expect(text) else null
-        ctx.startActivity(intent)
+        val job = when {
+            byName && SendService.instance != null -> SendService.expectGroup(group, text, auto)
+            auto -> SendService.expect(text)
+            else -> null
+        }
+        try { ctx.startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
+            SendService.cancel(); fail("This WhatsApp can't open the group. Update WhatsApp and try again.")
+        }
         if (job != null) {
-            val sent = kotlinx.coroutines.withTimeoutOrNull(16_000) { job.done.await() } == true
-            if (!sent) { SendService.cancel(); fail("Couldn't press Send in WhatsApp. Is the phone unlocked?") }
-            st.log += "WhatsApp message sent"
-        } else st.log += "WhatsApp opened with your message"
+            // If WhatsApp (or the phone's App Lock) asks for a fingerprint, wait for it, up to 90 s in all.
+            val started = SystemClock.elapsedRealtime()
+            var lockSeen = false
+            while (!job.done.isCompleted) {
+                val now = SystemClock.elapsedRealtime()
+                if (SendService.lockShowing()) {
+                    lockSeen = true
+                    job.deadline = maxOf(job.deadline, minOf(now + 15_000, started + 90_000))
+                }
+                if (now > job.deadline + 1_000) break
+                kotlinx.coroutines.delay(300)
+            }
+            val ok = job.done.isCompleted && job.done.await()
+            if (!ok) {
+                SendService.cancel()
+                val chatName = name.ifBlank { if (byName) group else "" }
+                // Locked and nobody unlocked it: an automatic send can still go out through the chat's notification.
+                if (lockSeen && auto && chatName.isNotBlank() && CallWatcher.ensureConnected(ctx, 3_000) &&
+                    CallWatcher.replyWhatsApp(ctx, chatName, text) == CallWatcher.Companion.ReplyResult.Sent
+                ) { st.log += "WhatsApp was locked; sent to $chatName through its notification"; return }
+                fail(when {
+                    lockSeen -> "WhatsApp is locked. Unlock it with your fingerprint when the shortcut runs, or turn off its app lock."
+                    job.error != null -> job.error!!
+                    byName -> "Couldn't find “$group” in WhatsApp, or you can't send to it. Check the group's exact name."
+                    else -> "Couldn't press Send in WhatsApp. Is the phone unlocked?"
+                })
+            }
+            st.log += if (auto) "WhatsApp message sent" else "WhatsApp group “$group” chosen; tap Send"
+        } else st.log += if (byName) "WhatsApp opened; pick “$group” and tap Send" else "WhatsApp opened with your message"
     }
 
     /**

@@ -273,6 +273,40 @@ object Events {
         ctx.getSharedPreferences("history", Context.MODE_PRIVATE).edit().putString("wa_chats", list.joinToString("\n")).apply()
     }
 
+    /** A WhatsApp group seen in a message notification. [jid] (e.g. 1203…@g.us) is its conversation shortcut id. */
+    data class WaGroup(val name: String, val jid: String)
+
+    fun recentGroups(ctx: Context): List<WaGroup> {
+        val raw = ctx.getSharedPreferences("history", Context.MODE_PRIVATE).getString("wa_groups", "[]")
+        val arr = runCatching { org.json.JSONArray(raw) }.getOrDefault(org.json.JSONArray())
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.map { WaGroup(it.optString("name"), it.optString("jid")) }
+            .filter { it.name.isNotBlank() }
+    }
+
+    private fun rememberGroup(ctx: Context, group: WaGroup) {
+        val list = listOf(group) + recentGroups(ctx).filterNot { it.jid == group.jid || it.name == group.name }
+        val arr = org.json.JSONArray()
+        list.take(40).forEach { arr.put(org.json.JSONObject().put("name", it.name).put("jid", it.jid)) }
+        ctx.getSharedPreferences("history", Context.MODE_PRIVATE).edit().putString("wa_groups", arr.toString()).apply()
+    }
+
+    private fun noteGroup(ctx: Context, sbn: StatusBarNotification) {
+        val n = sbn.notification
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
+        val chat = style?.conversationTitle?.toString().orEmpty()
+        val jid = n.shortcutId.orEmpty()
+        if (chat.isNotEmpty() && (style?.isGroupConversation == true || jid.endsWith("@g.us"))) rememberGroup(ctx, WaGroup(chat, jid))
+    }
+
+    /** Also pick up groups whose messages are showing right now (not only ones that arrive later). */
+    fun scanGroups(ctx: Context) {
+        val svc = CallWatcher.instance ?: return
+        runCatching { svc.activeNotifications }.getOrNull().orEmpty()
+            .filter { it.packageName in CallWatcher.WHATSAPP && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            .sortedBy { it.postTime }
+            .forEach { runCatching { noteGroup(ctx, it) } }
+    }
+
     fun message(ctx: Context, sbn: StatusBarNotification) {
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
@@ -290,6 +324,7 @@ object Events {
         seenMessages[sbn.key] = stamp
         Log.i(TAG, "WhatsApp message")
         rememberChat(ctx, chat.ifEmpty { sender })
+        noteGroup(ctx, sbn)
         val vars = mapOf("Message Sender" to sender, "Message Chat" to chat.ifEmpty { sender })
         Store.library.value.automations
             .filter { it.enabled && it.kind == TriggerKind.WhatsAppMessage }

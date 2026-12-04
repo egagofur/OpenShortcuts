@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 object Glyphs {
     private val strokes = mapOf(
         "person" to listOf("M12 4.5a3.75 3.75 0 1 0 0 7.5a3.75 3.75 0 1 0 0-7.5z", "M4.75 20c.9-3.4 3.7-5.5 7.25-5.5s6.35 2.1 7.25 5.5"),
+        "people" to listOf("M9 5a3.25 3.25 0 1 0 0 6.5a3.25 3.25 0 1 0 0-6.5z", "M2.75 19.5c.8-3 3.1-4.75 6.25-4.75s5.45 1.75 6.25 4.75", "M15.5 5.25a3 3 0 0 1 0 6", "M17.5 14.9c2 .55 3.3 2.1 3.75 4.6"),
         "bluetooth" to listOf("M7 7.5l10 9-5 4.5V3l5 4.5-10 9"),
         "headphones" to listOf("M4.5 17v-4a7.5 7.5 0 0 1 15 0v4", "M4.5 15H7a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1z", "M19.5 15H17a1 1 0 0 0-1 1v3.5a1 1 0 0 0 1 1h1.5a1 1 0 0 0 1-1z"),
         "airplane" to listOf("M12 2.5c.8 0 1.5.7 1.5 1.5v5l7 4v2l-7-2v4.5l2 1.5v1.5L12 19.5 8.5 20.5V19l2-1.5V13l-7 2v-2l7-4V4c0-.8.7-1.5 1.5-1.5z"),
