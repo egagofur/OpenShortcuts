@@ -42,12 +42,12 @@ Tap **Edit** to add or remove widgets and tabs. Hold a row and drag it to change
 - `openApiUrl`: where the API's OpenAPI (JSON) description is, so endpoints can be picked from a list when adding a widget.
 - `allowedDomains`: other hosts the workspace may call. The token is only sent to `baseUrl`'s host and these.
 - Paths such as `data.items[*].name` pick values out of JSON responses. `[*]` walks every item of a list.
-- `{{field}}` in an endpoint or body is filled from the row you tapped or from an action's fields. `{{today}}`, `{{month}}`, `{{since_7d}}` and `{{since_120d}}` are built in. A whole URL at the start of an endpoint (`{{pull_request.url}}/reviews`) is used as is.
+- `{{field}}` in an endpoint or body is filled from the row you tapped or from an action's fields. `{{today}}`, `{{month}}`, `{{since_7d}}`, `{{since_120d}}`, `{{year}}`, `{{year_start}}` (1 January) and `{{last_year_end}}` (31 December of last year, for APIs whose `after` skips the day you give) are built in. A whole URL at the start of an endpoint (`{{pull_request.url}}/reviews`) is used as is.
 - Any path can also be a template: `{{first_name}} {{last_name}}`, with pipes `|upper`, `|lower`, `|trim`, `|date`, `|number`, `|first:20`, `|default:none` and `|map:dirty=Has conflicts;clean=Ready`.
 
 ## Widgets
 
-Every widget has `id`, `type`, `title`, `tint` and usually an `endpoint`.
+Every widget has `id`, `type`, `title`, `tint` and usually an `endpoint`. `pages` (up to 50) reads more pages of a list, 100 items each on most APIs; reading stops at the last page, and the widget counts up while it waits.
 
 | Type | What it shows | Main fields |
 |---|---|---|

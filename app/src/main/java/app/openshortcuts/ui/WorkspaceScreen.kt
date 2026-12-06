@@ -278,6 +278,8 @@ fun WorkspaceScreen(
     val navIdle = LocalNavIdle.current
     var cacheReady by remember(adapterId) { mutableStateOf(false) }
     var loading by remember(adapterId) { mutableStateOf(false) }
+    // How far each paged endpoint has got, so a long read counts up instead of sitting still.
+    val pageProgress = remember(adapterId) { androidx.compose.runtime.mutableStateMapOf<String, AdapterEngine.PageProgress>() }
     // The pull spinner only answers a pull. Background loads stay quiet: skeletons when there's nothing yet.
     var pulled by remember(adapterId) { mutableStateOf(false) }
     // When each endpoint was last fetched (kept for the app's lifetime, so leaving and reopening a
@@ -313,7 +315,10 @@ fun WorkspaceScreen(
             .mapValues { (_, v) -> v.maxOrNull() ?: 1 }
         loading = true
         try {
-            val fetched = AdapterEngine.fetchEndpoints(curAdapter, eps, pageCounts)
+            eps.forEach { pageProgress.remove(it) }
+            val fetched = AdapterEngine.fetchEndpoints(curAdapter, eps, pageCounts) { ep, p ->
+                pageProgress[ep] = p // snapshot state: safe to write from the IO thread
+            }
             awaitNavIdle(navIdle)
             // Keep the last good data for endpoints that failed this time; show the error only if there's nothing.
             val merged = endpointCache.toMutableMap()
@@ -552,6 +557,7 @@ fun WorkspaceScreen(
                         tab = tab,
                         cache = endpointCache,
                         loading = loading,
+                        pageProgress = pageProgress,
                         refreshing = pulled,
                         editMode = editMode,
                         bottomPad = bottomPad,
@@ -794,6 +800,7 @@ private fun TabDashboardPage(
     tab: AdapterTab,
     cache: Map<String, Result<Any?>>,
     loading: Boolean,
+    pageProgress: Map<String, AdapterEngine.PageProgress>,
     refreshing: Boolean,
     editMode: Boolean,
     bottomPad: Dp,
@@ -897,7 +904,8 @@ private fun TabDashboardPage(
                         WidgetType.LIST, WidgetType.GROUPED_LIST -> 88
                         else -> 82
                     }
-                    SkeletonCard(h)
+                    if (w.pages > 1) DiggingCard(w.title.ifBlank { tab.label }, w.tint.color(), pageProgress[ep], h)
+                    else SkeletonCard(h)
                 }
             } else if (result == null && needsFetch) {
                 // Not fetched (yet): say so and offer a refresh, instead of an empty-looking widget.

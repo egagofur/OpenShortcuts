@@ -629,7 +629,7 @@ internal data class DiffFileSummary(
     val statusLabel: String,
 )
 
-private val builtInDetailPlaceholders = setOf("today", "month", "now_utc", "since_7d", "since_120d")
+private val builtInDetailPlaceholders = setOf("today", "month", "now_utc", "since_7d", "since_120d", "year", "year_start", "last_year_end")
 private val detailPlaceholderRegex = Regex("""\{\{([^}]+)\}\}""")
 
 private fun JSONObject.safeString(key: String): String =

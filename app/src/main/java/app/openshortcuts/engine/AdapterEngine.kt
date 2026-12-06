@@ -69,43 +69,70 @@ object AdapterEngine {
 
     private enum class Escape { NONE, URL, JSON }
 
+    /** Pages a widget may ask for: 100 items a page reaches a busy year of events. */
+    const val MAX_PAGES = 50
+
+    /** How far a paged read has got, for a loading card to count up. */
+    data class PageProgress(val pages: Int, val items: Int, val maxPages: Int)
+
     suspend fun fetchEndpoints(
         adapter: WorkspaceAdapter,
         endpoints: Set<String>,
         pageCounts: Map<String, Int> = emptyMap(),
+        onProgress: ((endpoint: String, PageProgress) -> Unit)? = null,
     ): Map<String, Result<Any?>> = withContext(Dispatchers.IO) {
         val gate = Semaphore(MAX_PARALLEL)
         coroutineScope {
             endpoints.filter { it.isNotBlank() }.map { ep ->
                 async {
-                    val pages = (pageCounts[ep] ?: 1).coerceIn(1, 10)
+                    val pages = (pageCounts[ep] ?: 1).coerceIn(1, MAX_PAGES)
                     if (pages == 1) {
                         val res = gate.withPermit { request(adapter, "GET", ep, null) }
                         ep to if (res.ok) Result.success(res.body) else Result.failure(IllegalStateException(res.message))
                     } else {
-                        val pageResults = (1..pages).map { p ->
-                            async {
-                                val sep = if ('?' in ep) "&" else "?"
-                                gate.withPermit { request(adapter, "GET", "$ep${sep}page=$p", null) }
-                            }
-                        }.awaitAll()
-                        val firstErr = pageResults.firstOrNull { !it.ok }
-                        if (pageResults.all { !it.ok } && firstErr != null) {
-                            ep to Result.failure(IllegalStateException(firstErr.message))
-                        } else {
-                            val merged = JSONArray()
-                            pageResults.filter { it.ok }.forEach { r ->
-                                val arr = r.body as? JSONArray
-                                if (arr != null) {
-                                    for (i in 0 until arr.length()) merged.put(arr.get(i))
-                                }
-                            }
-                            ep to Result.success<Any?>(merged)
-                        }
+                        ep to fetchPages(adapter, ep, pages, gate) { onProgress?.invoke(ep, it) }
                     }
                 }
             }.awaitAll().toMap()
         }
+    }
+
+    /**
+     * Reads up to [maxPages] pages a few at a time and stops at the last one: a page that is empty,
+     * shorter than the first, not a list, or failed. So asking for 50 pages costs only what exists.
+     */
+    private suspend fun fetchPages(
+        adapter: WorkspaceAdapter,
+        ep: String,
+        maxPages: Int,
+        gate: Semaphore,
+        onProgress: (PageProgress) -> Unit,
+    ): Result<Any?> = coroutineScope {
+        val sep = if ('?' in ep) "&" else "?"
+        val merged = JSONArray()
+        var pageSize = -1
+        var next = 1
+        var done = false
+        var firstError: String? = null
+        while (!done && next <= maxPages) {
+            val wave = next until minOf(next + MAX_PARALLEL, maxPages + 1)
+            val results = wave.map { p ->
+                async { gate.withPermit { request(adapter, "GET", "$ep${sep}page=$p", null) } }
+            }.awaitAll()
+            for (res in results) {
+                val arr = res.body as? JSONArray
+                if (!res.ok || arr == null) {
+                    if (!res.ok && next == 1) firstError = res.message
+                    done = true; break
+                }
+                for (i in 0 until arr.length()) merged.put(arr.get(i))
+                if (pageSize < 0) pageSize = arr.length()
+                next++
+                if (arr.length() == 0 || arr.length() < pageSize) { done = true; break }
+            }
+            onProgress(PageProgress(next - 1, merged.length(), maxPages))
+        }
+        if (firstError != null) Result.failure(IllegalStateException(firstError)) else Result.success<Any?>(merged)
     }
 
     suspend fun fetchDetail(
@@ -328,6 +355,10 @@ object AdapterEngine {
             "since_7d" to now.minusDays(7).format(DateTimeFormatter.ISO_LOCAL_DATE),
             // Sixteen weeks and change: enough for a contribution heatmap.
             "since_120d" to now.minusDays(120).format(DateTimeFormatter.ISO_LOCAL_DATE),
+            // This calendar year, for a year-in-review: APIs with an exclusive "after" take last_year_end.
+            "year" to now.year.toString(),
+            "year_start" to now.withDayOfYear(1).format(DateTimeFormatter.ISO_LOCAL_DATE),
+            "last_year_end" to now.withDayOfYear(1).minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE),
         )
         return placeholder.replace(template) { m ->
             val key = m.groupValues[1].trim()

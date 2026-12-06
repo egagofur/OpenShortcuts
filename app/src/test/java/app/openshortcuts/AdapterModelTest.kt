@@ -102,6 +102,12 @@ class AdapterInterpolateTest {
         org.junit.Assert.assertEquals(42, parsed.getInt("id"))
         org.junit.Assert.assertEquals("Fix \"login\" & redirect\nnow", parsed.getString("note"))
     }
+
+    @org.junit.Test fun yearTokensCoverThisCalendarYear() {
+        val y = java.time.LocalDate.now().year
+        val ep = app.openshortcuts.engine.AdapterEngine.interpolate("/events?after={{last_year_end}}&from={{year_start}}&y={{year}}", null, emptyMap())
+        org.junit.Assert.assertEquals("/events?after=${y - 1}-12-31&from=$y-01-01&y=$y", ep)
+    }
 }
 
 class AdapterBucketTest {
