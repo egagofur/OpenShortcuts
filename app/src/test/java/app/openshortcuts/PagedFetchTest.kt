@@ -18,6 +18,7 @@ import java.util.Collections
 class PagedFetchTest {
     private lateinit var server: HttpServer
     private val requested = Collections.synchronizedList(mutableListOf<Int>())
+    private val queries = Collections.synchronizedList(mutableListOf<String>())
     private var total = 0
 
     @Before
@@ -26,6 +27,7 @@ class PagedFetchTest {
         server.createContext("/") { ex ->
             val page = Regex("(?:^|&)page=(\\d+)").find(ex.requestURI.query.orEmpty())?.groupValues?.get(1)?.toInt() ?: 1
             requested += page
+            queries += ex.requestURI.rawQuery.orEmpty()
             val from = (page - 1) * 100
             val arr = JSONArray()
             for (i in from until minOf(from + 100, total)) arr.put(JSONObject().put("n", i))
@@ -73,5 +75,15 @@ class PagedFetchTest {
         val res = AdapterEngine.fetchEndpoints(adapter(), setOf(ep), mapOf(ep to 50))[ep]!!
         assertEquals(0, (res.getOrThrow() as JSONArray).length())
         assertTrue(requested.max() <= 6)
+    }
+
+    @Test
+    fun builtInDatesAreFilledInWidgetEndpoints() = runBlocking {
+        total = 150
+        val y = java.time.LocalDate.now().year
+        val ep = "/events?after={{last_year_end}}&per_page=100"
+        val res = AdapterEngine.fetchEndpoints(adapter(), setOf(ep), mapOf(ep to 50))[ep]!!
+        assertEquals(150, (res.getOrThrow() as JSONArray).length())
+        assertTrue(queries.toString(), queries.all { it.startsWith("after=${y - 1}-12-31&per_page=100&page=") })
     }
 }

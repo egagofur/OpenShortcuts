@@ -211,7 +211,7 @@ object AdapterEngine {
         method: String,
         endpoint: String,
         jsonBody: String?,
-    ): AdapterResult = withInputs(adapter, endpoint).let { endpoint -> if (DemoApi.isDemo(AdapterStore.getEffectiveBaseUrl(adapter))) {
+    ): AdapterResult = withInputs(adapter, withBuiltIns(endpoint)).let { endpoint -> if (DemoApi.isDemo(AdapterStore.getEffectiveBaseUrl(adapter))) {
         DemoApi.respond(method, endpoint, jsonBody)
     } else if (!isOnline()) {
         AdapterResult(false, 0, "You're offline. Connect to the internet and try again.")
@@ -345,9 +345,10 @@ object AdapterEngine {
     fun interpolateJson(template: String, item: JSONObject?, params: Map<String, String>): String =
         interpolate(template, item, params, Escape.JSON)
 
-    private fun interpolate(template: String, item: JSONObject?, params: Map<String, String>, escape: Escape): String {
+    /** Dates every endpoint can use, filled when the request goes out. */
+    private fun builtIns(): Map<String, String> {
         val now = LocalDate.now()
-        val builtIns = mapOf(
+        return mapOf(
             "today" to now.format(DateTimeFormatter.ISO_LOCAL_DATE),
             "month" to now.format(DateTimeFormatter.ofPattern("yyyy-MM")),
             "now_utc" to Instant.now().toString(),
@@ -360,6 +361,22 @@ object AdapterEngine {
             "year_start" to now.withDayOfYear(1).format(DateTimeFormatter.ISO_LOCAL_DATE),
             "last_year_end" to now.withDayOfYear(1).minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE),
         )
+    }
+
+    /**
+     * Fills only the built-in dates ({{year_start}}, {{since_7d}}…) in an endpoint read straight from a
+     * widget, which never goes through [interpolate]. Other placeholders are left for their own step.
+     */
+    internal fun withBuiltIns(endpoint: String): String {
+        if ("{{" !in endpoint) return endpoint
+        val values = builtIns()
+        return placeholder.replace(endpoint) { m ->
+            values[m.groupValues[1].trim()]?.let { URLEncoder.encode(it, "UTF-8") } ?: m.value
+        }
+    }
+
+    private fun interpolate(template: String, item: JSONObject?, params: Map<String, String>, escape: Escape): String {
+        val builtIns = builtIns()
         return placeholder.replace(template) { m ->
             val key = m.groupValues[1].trim()
             // A whole API URL at the start of an endpoint ("{{pull_request.url}}/reviews") goes in as is.
