@@ -43,6 +43,7 @@ sealed interface Route {
     data class Workspace(val id: String) : Route
     data class WorkspaceItem(val adapterId: String, val widgetId: String, val itemJson: String) : Route
     data class ShipCard(val adapterId: String, val widgetId: String) : Route
+    data class Wrapped(val adapterId: String, val widgetId: String) : Route
     data class Marketplace(val firstRun: Boolean = false) : Route
     data class Activity(val automationId: String? = null) : Route
 }
@@ -132,6 +133,7 @@ private fun App() {
     androidx.compose.runtime.CompositionLocalProvider(
         app.openshortcuts.ui.LocalGoHome provides if (nav.stack.size > 1) ({ nav.popToRoot() }) else null,
         app.openshortcuts.ui.LocalOpenShipCard provides { a, w -> push(Route.ShipCard(a, w)) },
+        app.openshortcuts.ui.LocalOpenWrapped provides { a, w -> push(Route.Wrapped(a, w)) },
         app.openshortcuts.ui.LocalOpenMarketplace provides { push(Route.Marketplace()) },
         app.openshortcuts.ui.LocalOpenActivity provides { id -> push(Route.Activity(id)) },
     ) {
@@ -184,6 +186,7 @@ private fun App() {
                 onBack = ::pop,
             )
             is Route.ShipCard -> app.openshortcuts.ui.ShipStudioScreen(r.adapterId, r.widgetId, onBack = ::pop)
+            is Route.Wrapped -> app.openshortcuts.ui.WrappedStudioScreen(r.adapterId, r.widgetId, onBack = ::pop)
             is Route.Activity -> app.openshortcuts.ui.ActivityScreen(
                 r.automationId, onBack = ::pop,
                 onRunAgain = { id -> lib.shortcuts.firstOrNull { it.id == id }?.let { runs.run(it) } },

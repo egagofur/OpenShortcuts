@@ -1127,7 +1127,7 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun Chips(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
+internal fun Chips(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, l -> Chip(l, i == selected) { onPick(i) } }
     }
@@ -1151,7 +1151,7 @@ private fun encode(bmp: Bitmap, sticker: Boolean, out: java.io.OutputStream) {
     if (sticker) bmp.compress(Bitmap.CompressFormat.PNG, 100, out) else bmp.compress(Bitmap.CompressFormat.JPEG, 100, out)
 }
 
-private fun saveImage(ctx: Context, bmp: Bitmap, sticker: Boolean) {
+internal fun saveImage(ctx: Context, bmp: Bitmap, sticker: Boolean) {
     val name = "ship_${System.currentTimeMillis()}.${if (sticker) "png" else "jpg"}"
     val values = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, name)
@@ -1174,7 +1174,7 @@ private const val INSTAGRAM = "com.instagram.android"
  * won't take it (no Facebook app id, or not installed), its story camera opens instead and the card is
  * the newest photo in the gallery. Returns true when the hand-off was used.
  */
-private suspend fun instagramStory(ctx: Context, bmp: Bitmap, sticker: Boolean): Boolean {
+internal suspend fun instagramStory(ctx: Context, bmp: Bitmap, sticker: Boolean): Boolean {
     saveImage(ctx, bmp, sticker)
     val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
     // A new name each time, so Instagram never shows a cached earlier card.
@@ -1204,7 +1204,7 @@ private suspend fun instagramStory(ctx: Context, bmp: Bitmap, sticker: Boolean):
     }
 }
 
-private suspend fun shareImage(ctx: Context, bmp: Bitmap, sticker: Boolean) {
+internal suspend fun shareImage(ctx: Context, bmp: Bitmap, sticker: Boolean, title: String = "Share Stracode card") {
     val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
     val f = File(dir, "ship_card.${if (sticker) "png" else "jpg"}")
     f.outputStream().use { encode(bmp, sticker, it) }
@@ -1216,7 +1216,7 @@ private suspend fun shareImage(ctx: Context, bmp: Bitmap, sticker: Boolean) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     withContext(Dispatchers.Main) {
-        ctx.startActivity(Intent.createChooser(send, "Share Stracode card").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ctx.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 

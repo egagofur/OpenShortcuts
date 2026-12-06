@@ -97,6 +97,16 @@ object AdapterEngine {
         }
     }
 
+    /** Every page of a list (up to [maxPages], past [MAX_PAGES] too), sharing [gate] with other reads. */
+    suspend fun fetchAll(adapter: WorkspaceAdapter, ep: String, maxPages: Int, gate: Semaphore): Result<JSONArray> =
+        fetchPages(adapter, ep, maxPages.coerceAtLeast(1), gate, firstAlone = true) {}.map { it as JSONArray }
+
+    /** One GET, sharing [gate] with other reads. */
+    suspend fun fetchOne(adapter: WorkspaceAdapter, ep: String, gate: Semaphore): Result<Any?> = withContext(Dispatchers.IO) {
+        val res = gate.withPermit { request(adapter, "GET", ep, null) }
+        if (res.ok) Result.success(res.body) else Result.failure(IllegalStateException(res.message))
+    }
+
     /**
      * Reads up to [maxPages] pages a few at a time and stops at the last one: a page that is empty,
      * shorter than the first, not a list, or failed. So asking for 50 pages costs only what exists.
@@ -106,6 +116,7 @@ object AdapterEngine {
         ep: String,
         maxPages: Int,
         gate: Semaphore,
+        firstAlone: Boolean = false,
         onProgress: (PageProgress) -> Unit,
     ): Result<Any?> = coroutineScope {
         val sep = if ('?' in ep) "&" else "?"
@@ -115,7 +126,9 @@ object AdapterEngine {
         var done = false
         var firstError: String? = null
         while (!done && next <= maxPages) {
-            val wave = next until minOf(next + MAX_PARALLEL, maxPages + 1)
+            // Most lists fit one page; reading the first on its own wastes nothing on them.
+            val size = if (firstAlone && next == 1) 1 else MAX_PARALLEL
+            val wave = next until minOf(next + size, maxPages + 1)
             val results = wave.map { p ->
                 async { gate.withPermit { request(adapter, "GET", "$ep${sep}page=$p", null) } }
             }.awaitAll()

@@ -117,7 +117,7 @@ fun AddWidgetDialog(
         val type = selectedType
         if (type == null) {
             DialogTitle("Add Widget", "Choose a block. Its data comes from your API, and you'll see it before adding.")
-            WidgetType.entries.filter { it != WidgetType.SHARE_CARD }.forEach { wt ->
+            WidgetType.entries.filter { it != WidgetType.SHARE_CARD && it != WidgetType.WRAPPED_CARD }.forEach { wt ->
                 Card(
                     Modifier
                         .fillMaxWidth()
