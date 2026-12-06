@@ -29,7 +29,8 @@ enum class WidgetType(val key: String, val label: String, val summary: String) {
     BAR_CHART("bar_chart", "Bar Chart", "Daily or weekly totals, counted or summed"),
     HEATMAP_CHART("heatmap_chart", "Contribution Heatmap", "GitLab-style weekly contribution grid"),
     BREAKDOWN("breakdown", "Breakdown", "Totals per group as ranked bars"),
-    SHARE_CARD("share_card", "Stracode", "Your commits as a shareable photo card");
+    SHARE_CARD("share_card", "Stracode", "Your commits as a shareable photo card"),
+    WRAPPED_CARD("wrapped_card", "Wrapped", "Your year as a story card, in three styles");
 
     companion object {
         fun from(key: String): WidgetType = entries.firstOrNull { it.key == key } ?: LIST
@@ -107,6 +108,16 @@ data class StatMetric(
     val suffix: String = "",
     val targetPath: String = "",
     val tint: Tint = Tint.Blue,
+    /** wrapped_card: a list to total. Counts its items, or sums [valuePath] when set. */
+    val endpoint: String = "",
+    val pages: Int = 1,
+    /** Only items whose date here falls in this year count, for APIs that ignore a date filter. */
+    val datePath: String = "",
+    /** Items whose [excludePath] reads one of [excludeValues] are left out. */
+    val excludePath: String = "",
+    val excludeValues: List<String> = emptyList(),
+    /** The most one item may add to a sum, so one odd item can't swamp the total. 0 = no limit. */
+    val maxPerItem: Long = 0,
 )
 
 data class DashboardActionRef(
@@ -201,6 +212,16 @@ data class DashboardWidget(
     // list / grouped_list: "week" groups rows by the week of metaPath; badge values mapped to a tint
     val groupBy: String = "",
     val badgeTints: Map<String, Tint> = emptyMap(),
+    // wrapped_card: the wordmark and second headline line, and a "top 3" read from its own list
+    val brand: String = "",
+    val headline: String = "",
+    val topEndpoint: String = "",
+    val topTitle: String = "",
+    // wrapped_card: "gitlab" works the year out from GitLab's API for [role] (engineer, qa, pm);
+    // logo is a data:image/png;base64 wordmark drawn in place of [brand]
+    val source: String = "",
+    val role: String = "",
+    val logo: String = "",
 )
 
 data class AdapterTab(
@@ -326,6 +347,12 @@ data class WorkspaceAdapter(
                 JSONObject().apply {
                     put("label", m.label); put("valuePath", m.valuePath)
                     put("suffix", m.suffix); put("targetPath", m.targetPath); put("tint", m.tint.name)
+                    if (m.endpoint.isNotBlank()) put("endpoint", m.endpoint)
+                    if (m.pages > 1) put("pages", m.pages)
+                    if (m.datePath.isNotBlank()) put("datePath", m.datePath)
+                    if (m.excludePath.isNotBlank()) put("excludePath", m.excludePath)
+                    if (m.excludeValues.isNotEmpty()) put("excludeValues", JSONArray(m.excludeValues))
+                    if (m.maxPerItem > 0) put("maxPerItem", m.maxPerItem)
                 }
             }))
             if (w.currentPath.isNotEmpty()) put("currentPath", w.currentPath)
@@ -364,6 +391,13 @@ data class WorkspaceAdapter(
             if (w.groupBy.isNotEmpty()) put("groupBy", w.groupBy)
             if (w.badgeTints.isNotEmpty()) put("badgeTints", JSONObject().apply { w.badgeTints.forEach { (k, v) -> put(k, v.name) } })
             if (w.groupPath.isNotEmpty()) put("groupPath", w.groupPath)
+            if (w.brand.isNotEmpty()) put("brand", w.brand)
+            if (w.headline.isNotEmpty()) put("headline", w.headline)
+            if (w.topEndpoint.isNotEmpty()) put("topEndpoint", w.topEndpoint)
+            if (w.topTitle.isNotEmpty()) put("topTitle", w.topTitle)
+            if (w.source.isNotEmpty()) put("source", w.source)
+            if (w.role.isNotEmpty()) put("role", w.role)
+            if (w.logo.isNotEmpty()) put("logo", w.logo)
             if (w.excludePath.isNotEmpty()) put("excludePath", w.excludePath)
             if (w.excludeValues.isNotEmpty()) put("excludeValues", JSONArray(w.excludeValues))
             if (w.searchable) put("searchable", true)
@@ -440,10 +474,16 @@ data class WorkspaceAdapter(
                 val m = mArr.getJSONObject(i)
                 StatMetric(
                     label = m.getString("label"),
-                    valuePath = m.getString("valuePath"),
+                    valuePath = m.optString("valuePath", ""),
                     suffix = m.optString("suffix", ""),
                     targetPath = m.optString("targetPath", ""),
                     tint = runCatching { Tint.valueOf(m.optString("tint", "Blue")) }.getOrDefault(Tint.Blue),
+                    endpoint = m.optString("endpoint", ""),
+                    pages = m.optInt("pages", 1).coerceIn(1, app.openshortcuts.engine.AdapterEngine.MAX_PAGES),
+                    datePath = m.optString("datePath", ""),
+                    excludePath = m.optString("excludePath", ""),
+                    excludeValues = m.optJSONArray("excludeValues")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+                    maxPerItem = m.optLong("maxPerItem", 0).coerceAtLeast(0),
                 )
             }
             val refsArr = o.optJSONArray("actionRefs") ?: JSONArray()
@@ -537,6 +577,13 @@ data class WorkspaceAdapter(
                     }.toMap()
                 }.orEmpty(),
                 target = if (o.has("target") && !o.isNull("target")) o.optDouble("target").takeIf { !it.isNaN() && it > 0 } else null,
+                brand = o.optString("brand", ""),
+                headline = o.optString("headline", ""),
+                topEndpoint = o.optString("topEndpoint", ""),
+                topTitle = o.optString("topTitle", ""),
+                source = o.optString("source", ""),
+                role = o.optString("role", ""),
+                logo = o.optString("logo", ""),
             )
         }
 

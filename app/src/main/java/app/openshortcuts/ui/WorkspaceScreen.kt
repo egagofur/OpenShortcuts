@@ -894,7 +894,7 @@ private fun TabDashboardPage(
             val payload = result?.getOrNull()
             val err = result?.exceptionOrNull()?.message
 
-            val needsFetch = w.type != WidgetType.ACTION_GRID && w.type != WidgetType.NOTE_CARD && w.type != WidgetType.SENTENCE_BAR
+            val needsFetch = w.type != WidgetType.ACTION_GRID && w.type != WidgetType.NOTE_CARD && w.type != WidgetType.SENTENCE_BAR && w.type != WidgetType.WRAPPED_CARD
             if (result == null && loading && needsFetch) {
                 item(key = "skel_${w.id}") {
                     val h = when (w.type) {
@@ -928,6 +928,7 @@ private fun TabDashboardPage(
                     WidgetType.TARGET_BAR -> item(key = w.id) { StaggeredBlock(wIdx) { TargetBarWidget(w, payload) } }
                     WidgetType.LIVE_STATUS -> item(key = w.id) { StaggeredBlock(wIdx) { LiveStatusWidget(w, adapter, payload, onRunAction, onLiveResult, onEditAction) } }
                     WidgetType.SHARE_CARD -> item(key = w.id) { StaggeredBlock(wIdx) { ShipCardTile(w, adapter.id) } }
+                    WidgetType.WRAPPED_CARD -> item(key = w.id) { StaggeredBlock(wIdx) { WrappedCardTile(w, adapter.id) } }
                     WidgetType.ACTION_GRID -> item(key = w.id) { StaggeredBlock(wIdx) { ActionGridWidget(w, adapter, runs, onRunAction) } }
                     WidgetType.SENTENCE_BAR -> item(key = w.id) {
                         StaggeredBlock(wIdx) {
