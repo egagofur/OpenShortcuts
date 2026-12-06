@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -108,6 +109,78 @@ fun SkeletonLine(widthFrac: Float = 0.5f, heightDp: Int = 12) {
         ).value
     } else 0.5f
     Box(Modifier.fillMaxWidth(widthFrac).height(heightDp.dp).clip(RoundedCornerShape((heightDp / 2).dp)).background(Theme.c.fill.copy(alpha = alpha)))
+}
+
+/** Lines a long read cycles through, so a year of history feels like digging, not waiting. */
+private val diggingLines = listOf(
+    "Digging through page {page}…",
+    "Counting every push, one by one…",
+    "Rewinding the calendar…",
+    "Dusting off old commits…",
+    "Still quicker than a standup…",
+    "Lining the numbers up by height…",
+    "{items} found and still digging…",
+    "Almost there. Probably.",
+)
+
+/**
+ * The loading card for widgets that read many pages: the count climbs as pages arrive, a grid of
+ * days lights up, and a line of copy changes every couple of seconds.
+ */
+@Composable
+fun DiggingCard(title: String, tint: Color, progress: app.openshortcuts.engine.AdapterEngine.PageProgress?, heightDp: Int) {
+    val c = Theme.c
+    val reduced = Theme.reduced
+    val items = progress?.items ?: 0
+    val page = (progress?.pages ?: 0) + 1
+    val shown by androidx.compose.animation.core.animateIntAsState(
+        items, if (reduced) androidx.compose.animation.core.snap() else tween(600, easing = Motion.easeOut), label = "count",
+    )
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(2200); tick++ } }
+    val line = when {
+        progress == null && tick == 0 -> "Knocking on the server's door…"
+        else -> diggingLines[tick % diggingLines.size]
+    }.replace("{page}", page.toString()).replace("{items}", "%,d".format(items))
+    val pulse = if (!reduced) {
+        rememberInfiniteTransition(label = "dig").animateFloat(
+            0.25f, 0.6f, infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "a",
+        ).value
+    } else 0.4f
+    val cells = 84
+    // About one lit day per dozen items, in a scattered order so it reads like a calendar filling in.
+    val lit = (shown / 12).coerceAtMost(cells)
+
+    Card(Modifier.fillMaxWidth().heightIn(min = heightDp.dp).semantics(mergeDescendants = true) {}) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = Theme.t.label, color = c.ink, modifier = Modifier.weight(1f), maxLines = 1)
+                Text("Page $page", style = Theme.t.small.copy(fontFeatureSettings = "tnum"), color = c.ink3)
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("%,d".format(shown), style = Theme.t.large.copy(fontSize = 26.sp, lineHeight = 30.sp, fontFeatureSettings = "tnum"), color = c.ink)
+                Spacer(Modifier.width(8.dp))
+                Text("found so far", style = Theme.t.small, color = c.ink2, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            androidx.compose.animation.Crossfade(line, animationSpec = tween(if (reduced) 0 else 260), label = "line") { l ->
+                Text(l, style = Theme.t.small, color = c.ink2, maxLines = 1)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(4) { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        repeat(cells / 4) { col ->
+                            val i = r * (cells / 4) + col
+                            val on = (i * 37) % cells < lit
+                            Box(
+                                Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(2.dp))
+                                    .background(if (on) tint.copy(alpha = 0.35f + 0.5f * ((i * 13) % 7) / 6f) else c.fill.copy(alpha = pulse))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

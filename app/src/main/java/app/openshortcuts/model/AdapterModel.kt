@@ -493,7 +493,7 @@ data class WorkspaceAdapter(
                 tint = runCatching { Tint.valueOf(o.optString("tint", "Blue")) }.getOrDefault(Tint.Blue),
                 glyph = o.optString("glyph", "layers"),
                 endpoint = if (o.has("endpoint") && !o.isNull("endpoint")) o.getString("endpoint") else null,
-                pages = o.optInt("pages", 1).coerceIn(1, 10),
+                pages = o.optInt("pages", 1).coerceIn(1, app.openshortcuts.engine.AdapterEngine.MAX_PAGES),
                 metrics = metrics,
                 currentPath = o.optString("currentPath", ""),
                 targetPath = o.optString("targetPath", ""),
