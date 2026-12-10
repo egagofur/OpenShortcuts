@@ -414,11 +414,11 @@ object ShipCardRenderer {
             } else k to f(v)
         }
         fun clean(s: String) = if (agents.isEmpty()) s.replace(Regex("\\s*(with|\\+)\\s*AI\\b"), "").trim() else s
-        val headline = spec.headline ?: p.headlines.getOrElse(spec.headlineIdx) { p.headline }
+        val headline = spec.headline ?: clean(f(p.headlines.getOrElse(spec.headlineIdx) { p.headline }))
         return Copy(
-            clean(spec.kicker ?: f(p.kicker)),
-            clean(if (spec.headline != null) headline else f(headline)),
-            clean(spec.sub ?: f(p.sub)),
+            spec.kicker ?: clean(f(p.kicker)),
+            headline,
+            spec.sub ?: clean(f(p.sub)),
             rows, agents,
         )
     }
